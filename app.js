@@ -275,7 +275,7 @@ const creaSchedaLavoro = (p, compatta = false) => {
   item.querySelector("[data-note-done]")?.addEventListener("click", () => {
     p.notaFatta = !p.notaFatta;
     p.updatedAt = Date.now();
-    aggiornaUI();
+    aggiornaUI(true);
     scheduleUpload();
   });
 
@@ -315,7 +315,7 @@ const creaSchedaLavoro = (p, compatta = false) => {
     p.pagato = !p.pagato;
     p.dataPagamento = p.pagato ? new Date().toISOString().slice(0, 10) : "";
     p.updatedAt = Date.now();
-    aggiornaUI();
+    aggiornaUI(true);
     scheduleUpload();
   });
 
@@ -372,8 +372,8 @@ document.addEventListener("focusout", () => {
   }, 350);
 });
 
-const renderPromemoria = () => {
-  if (staInteragendo()) {
+const renderPromemoria = (forza = false) => {
+  if (!forza && staInteragendo()) {
     renderInAttesa = true;
     return;
   }
@@ -481,10 +481,10 @@ const renderLavoriFatti = () => {
   fatti.forEach((p) => elementi.listaLavoriFatti.appendChild(creaSchedaLavoro(p)));
 };
 
-const aggiornaUI = () => {
+const aggiornaUI = (forza = false) => {
   calcolaTotali();
   renderDaFare();
-  renderPromemoria();
+  renderPromemoria(forza);
   renderGuadagni();
   renderLavoriFatti();
 };
@@ -675,12 +675,6 @@ const uploadToCloud = async () => {
     setSyncStatus("Senza rete");
     return;
   }
-  if (lastCloudUpdatedAt > getLocalUpdatedAt()) {
-    setSyncStatus("Cloud più recente");
-    await downloadFromCloud();
-    return;
-  }
-
   normalizzaTutti();
   setSyncStatus("Caricamento in corso...");
   const payload = {
@@ -759,7 +753,6 @@ const downloadFromCloud = async () => {
   const cambiato = JSON.stringify(state) !== prima;
   if (cambiato) aggiornaUI();
   setSyncStatus("Sincronizzato");
-  if (cambiato) scheduleUpload();
 };
 
 const scheduleUpload = (() => {

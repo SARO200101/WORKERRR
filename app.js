@@ -311,7 +311,7 @@ const renderDaFare = () => {
   elementi.listaDaFare.innerHTML = "";
   const lavori = state.promemoria
     .filter((p) => {
-      if (p.statoLavoro === "consegnato") return false;
+      if (["consegnato", "in-attesa-ricambi", "in-attesa-cliente"].includes(p.statoLavoro)) return false;
       const scadenza = scadenzaInfo(p);
       return STATI_DA_FARE.has(p.statoLavoro) || (scadenza && scadenza.giorni <= 1);
     })

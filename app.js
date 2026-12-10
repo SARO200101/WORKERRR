@@ -211,8 +211,12 @@ const calcolaTotali = () => {
 const notaDaFare = (p) => Boolean(String(p.note || "").trim()) && !p.notaFatta;
 
 const bloccaChiusuraPerNota = (p, nuovoStato) => {
-  if (nuovoStato !== "consegnato" || !notaDaFare(p)) return false;
-  window.alert(`Prima fai la nota: ${p.note}`);
+  if (nuovoStato !== "consegnato") return false;
+  const blocchi = [];
+  if (notaDaFare(p)) blocchi.push(`fai la nota: ${p.note}`);
+  if (!p.pagato) blocchi.push("segna il lavoro come pagato");
+  if (blocchi.length === 0) return false;
+  window.alert(`Prima ${blocchi.join(" e ")}`);
   return true;
 };
 

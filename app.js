@@ -208,6 +208,14 @@ const calcolaTotali = () => {
   );
 };
 
+const notaDaFare = (p) => Boolean(String(p.note || "").trim()) && !p.notaFatta;
+
+const bloccaChiusuraPerNota = (p, nuovoStato) => {
+  if (nuovoStato !== "consegnato" || !notaDaFare(p)) return false;
+  window.alert(`Prima fai la nota: ${p.note}`);
+  return true;
+};
+
 const creaSchedaLavoro = (p, compatta = false) => {
   const item = document.createElement("div");
   const scadenza = scadenzaInfo(p);
@@ -242,7 +250,14 @@ const creaSchedaLavoro = (p, compatta = false) => {
         <div class="item-meta">Pagamento</div>
         <div class="badge ${p.pagato ? "success" : "warning"}">${p.pagato ? "pagato" : "da pagare"}</div>
       </div>
-      <div class="item-meta">${escapeHtml(p.note || "Nessuna nota")}</div>
+      ${String(p.note || "").trim() ? `
+      <div class="note-flag ${p.notaFatta ? "is-done" : ""}">
+        <div>
+          <span class="note-flag-label">${p.notaFatta ? "Nota fatta" : "Nota da fare"}</span>
+          <div class="note-flag-text">${escapeHtml(p.note)}</div>
+        </div>
+        <button class="ghost" type="button" data-note-done="${escapeHtml(p.id)}">${p.notaFatta ? "Riapri nota" : "Nota fatta"}</button>
+      </div>` : '<div class="item-meta">Nessuna nota</div>'}
     <label class="state-select">
       Stato
       <select data-state="${escapeHtml(p.id)}">
@@ -257,7 +272,19 @@ const creaSchedaLavoro = (p, compatta = false) => {
     </div>
   `;
 
+  item.querySelector("[data-note-done]")?.addEventListener("click", () => {
+    p.notaFatta = !p.notaFatta;
+    p.updatedAt = Date.now();
+    aggiornaUI();
+    scheduleUpload();
+  });
+
   item.querySelector("[data-state]").addEventListener("change", (event) => {
+    if (bloccaChiusuraPerNota(p, event.target.value)) {
+      event.target.value = p.statoLavoro;
+      event.target.blur();
+      return;
+    }
     p.statoLavoro = event.target.value;
     if (p.statoLavoro === "consegnato" && !p.dataConsegna) {
       p.dataConsegna = new Date().toISOString().slice(0, 10);
@@ -271,6 +298,7 @@ const creaSchedaLavoro = (p, compatta = false) => {
   });
 
   item.querySelector("[data-next]")?.addEventListener("click", () => {
+    if (bloccaChiusuraPerNota(p, prossimoStato)) return;
     p.statoLavoro = prossimoStato;
     if (p.statoLavoro === "consegnato" && !p.dataConsegna) {
       p.dataConsegna = new Date().toISOString().slice(0, 10);
@@ -514,9 +542,16 @@ elementi.formPromemoria.addEventListener("submit", (event) => {
     updatedAt: Date.now(),
   };
 
-  if (editId) {
-    const target = state.promemoria.find((p) => p.id === editId);
-    if (target) Object.assign(target, payload);
+  const esistente = editId
+    ? state.promemoria.find((p) => p.id === editId)
+    : null;
+  payload.notaFatta = Boolean(
+    esistente && esistente.note === payload.note && esistente.notaFatta
+  );
+  if (bloccaChiusuraPerNota(payload, payload.statoLavoro)) return;
+
+  if (esistente) {
+    Object.assign(esistente, payload);
   } else {
     state.promemoria.push({ id: crypto.randomUUID(), ...payload });
   }

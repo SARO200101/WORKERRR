@@ -1,4 +1,4 @@
-const CACHE_NAME = "officina-cache-v35";
+const CACHE_NAME = "officina-cache-v36";
 const ASSETS = [
   "/",
   "/index.html",

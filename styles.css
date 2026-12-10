@@ -751,3 +751,36 @@ input:focus, select:focus { outline-color: rgba(52,211,153,.6); }
 
 .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tab { padding: 12px 6px; font-size: 15px; }
+
+.note-flag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  border-left: 6px solid #f87171;
+  border-radius: 14px;
+  background: rgba(248, 113, 113, 0.12);
+}
+.note-flag-label {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #f87171;
+  color: #450a0a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.note-flag-text { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.note-flag.is-done {
+  border-color: rgba(74, 222, 128, 0.4);
+  border-left-color: #4ade80;
+  background: rgba(74, 222, 128, 0.08);
+}
+.note-flag.is-done .note-flag-label { background: #4ade80; color: #052e16; }
+.note-flag.is-done .note-flag-text { text-decoration: line-through; opacity: 0.75; }
+.note-flag button { flex: 0 0 auto; }

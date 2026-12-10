@@ -16,9 +16,20 @@ const STATI_DA_FARE = new Set([
   "preventivo-da-fare",
   "ricambi-da-ordinare",
   "ricambi-arrivati",
-  "in-lavorazione",
   "pronto-da-consegnare",
 ]);
+
+const COLORI_STATO = {
+  "da-analizzare": "rosso",
+  "preventivo-da-fare": "rosso",
+  "in-attesa-cliente": "arancione",
+  "ricambi-da-ordinare": "rosso",
+  "in-attesa-ricambi": "arancione",
+  "ricambi-arrivati": "rosso",
+  "in-lavorazione": "arancione",
+  "pronto-da-consegnare": "verde",
+  consegnato: "verde",
+};
 
 const state = {
   investimenti: [],
@@ -47,10 +58,13 @@ const elementi = {
   totalePreventivi: document.getElementById("totale-preventivi"),
   totaleAttesaRicambi: document.getElementById("totale-attesa-ricambi"),
   totalePronti: document.getElementById("totale-pronti"),
+  totaleCostiPezzi: document.getElementById("totale-costi-pezzi"),
+  totaleRicaviCliente: document.getElementById("totale-ricavi-cliente"),
   totaleDaIncassare: document.getElementById("totale-da-incassare"),
   totaleMargine: document.getElementById("totale-margine"),
   filterNonPagati: document.getElementById("filter-non-pagati"),
   filterStato: document.getElementById("filter-stato"),
+  filterRicerca: document.getElementById("filter-ricerca"),
   syncStatus: document.getElementById("sync-status"),
   promemoriaSubmit: document.getElementById("promemoria-submit"),
   promemoriaCancel: document.getElementById("promemoria-cancel"),
@@ -86,7 +100,7 @@ const statoDaVecchiCampi = (p) => {
   if (p.prodottiOrdinati) return "in-attesa-ricambi";
   if (p.statoCliente === "attesa-cliente") return "in-attesa-cliente";
   if (p.analisiFatta) return "preventivo-da-fare";
-  return "in-lavorazione";
+  return "in-attesa-ricambi";
 };
 
 const sincronizzaCampiLegacy = (p) => {
@@ -104,6 +118,17 @@ const normalizzaPromemoria = (p) => {
   const mancavaStato = !STATI_LAVORO[p.statoLavoro];
   if (mancavaStato) {
     p.statoLavoro = statoDaVecchiCampi(p);
+    p.statoVerificato = true;
+    p.updatedAt = Date.now();
+  } else if (
+    !p.statoVerificato &&
+    p.statoLavoro === "in-lavorazione" &&
+    String(p.data || "") <= "2026-12-10"
+  ) {
+    // I vecchi lavori aperti non avevano il dettaglio ricambi: Rosario ha
+    // chiarito che molti erano in attesa ricambi, non da fare subito.
+    p.statoLavoro = "in-attesa-ricambi";
+    p.statoVerificato = true;
     p.updatedAt = Date.now();
   }
   p.scadenza = p.scadenza || "";
@@ -159,6 +184,12 @@ const calcolaTotali = () => {
   elementi.totalePronti.textContent = state.promemoria.filter(
     (p) => p.statoLavoro === "pronto-da-consegnare"
   ).length;
+  elementi.totaleCostiPezzi.textContent = formatCurrency(
+    state.promemoria.reduce((acc, p) => acc + (p.costoPezzi || 0), 0)
+  );
+  elementi.totaleRicaviCliente.textContent = formatCurrency(
+    state.promemoria.reduce((acc, p) => acc + (p.prezzoCliente || 0), 0)
+  );
   elementi.totaleDaIncassare.textContent = formatCurrency(
     state.promemoria
       .filter((p) => !p.pagato)
@@ -178,7 +209,8 @@ const creaSchedaLavoro = (p, compatta = false) => {
   const stato = STATI_LAVORO[p.statoLavoro];
   const indiceStato = ORDINE_STATI.indexOf(p.statoLavoro);
   const prossimoStato = ORDINE_STATI[indiceStato + 1];
-  item.className = `item${p.statoLavoro === "consegnato" ? " is-good" : scadenza?.giorni < 0 ? " is-open" : ""}`;
+  const coloreStato = COLORI_STATO[p.statoLavoro] || "arancione";
+  item.className = `item is-state-${coloreStato}`;
 
   item.innerHTML = `
     <div class="item-header">
@@ -188,14 +220,13 @@ const creaSchedaLavoro = (p, compatta = false) => {
         <div class="item-meta">${escapeHtml(p.nome)} ${escapeHtml(p.cognome)}</div>
       </div>
       <div class="badge-group">
-        <div class="badge state-badge">${escapeHtml(stato.label)}</div>
+        <div class="badge state-badge is-${coloreStato}">${escapeHtml(stato.label)}</div>
         ${scadenza ? `<div class="badge ${scadenza.classe}">${escapeHtml(scadenza.label)}</div>` : ""}
       </div>
     </div>
     <div class="next-action"><strong>Prossima azione:</strong> ${escapeHtml(prossimaAzione(p))}</div>
-    ${compatta ? "" : `
-      <div class="item-header">
-        <div class="item-meta">Costo pezzi</div>
+    <div class="item-header">
+        <div class="item-meta">Costo ricambi</div>
         <strong>${formatCurrency(p.costoPezzi || 0)}</strong>
       </div>
       <div class="item-header">
@@ -207,7 +238,12 @@ const creaSchedaLavoro = (p, compatta = false) => {
         <div class="badge ${p.pagato ? "success" : "warning"}">${p.pagato ? "pagato" : "da pagare"}</div>
       </div>
       <div class="item-meta">${escapeHtml(p.note || "Nessuna nota")}</div>
-    `}
+    <label class="state-select">
+      Stato
+      <select data-state="${escapeHtml(p.id)}">
+        ${ORDINE_STATI.map((stato) => `<option value="${stato}"${stato === p.statoLavoro ? " selected" : ""}>${escapeHtml(STATI_LAVORO[stato].label)}</option>`).join("")}
+      </select>
+    </label>
     <div class="item-actions">
       ${prossimoStato ? `<button class="primary" data-next="${escapeHtml(p.id)}">Avanti: ${escapeHtml(STATI_LAVORO[prossimoStato].label)}</button>` : ""}
       <button class="ghost" data-pay="${escapeHtml(p.id)}">${p.pagato ? "Segna non pagato" : "Segna pagato"}</button>
@@ -216,8 +252,19 @@ const creaSchedaLavoro = (p, compatta = false) => {
     </div>
   `;
 
+  item.querySelector("[data-state]").addEventListener("change", (event) => {
+    p.statoLavoro = event.target.value;
+    p.statoVerificato = true;
+    p.prossimaAzione = "";
+    sincronizzaCampiLegacy(p);
+    p.updatedAt = Date.now();
+    aggiornaUI();
+    scheduleUpload();
+  });
+
   item.querySelector("[data-next]")?.addEventListener("click", () => {
     p.statoLavoro = prossimoStato;
+    p.statoVerificato = true;
     p.prossimaAzione = "";
     sincronizzaCampiLegacy(p);
     p.updatedAt = Date.now();
@@ -269,7 +316,10 @@ const renderPromemoria = () => {
   elementi.listaPromemoria.innerHTML = "";
   const statoFiltro = elementi.filterStato?.value || "";
   const soloNonPagati = elementi.filterNonPagati?.checked;
+  const ricerca = (elementi.filterRicerca?.value || "").trim().toLowerCase();
   const lavori = state.promemoria
+    .filter((p) => !ricerca || [p.nome, p.cognome, p.dispositivo, p.intervento, p.note]
+      .join(" ").toLowerCase().includes(ricerca))
     .filter((p) => !statoFiltro || p.statoLavoro === statoFiltro)
     .filter((p) => !soloNonPagati || !p.pagato)
     .slice()
@@ -345,6 +395,7 @@ elementi.formPromemoria.addEventListener("submit", (event) => {
     costoPezzi: Number(formData.get("costoPezzi")) || 0,
     prezzoCliente: Number(formData.get("prezzoCliente")) || 0,
     prossimaAzione: formData.get("prossimaAzione") || "",
+    statoVerificato: true,
     note: formData.get("note") || "",
     updatedAt: Date.now(),
   };
@@ -364,6 +415,7 @@ elementi.formPromemoria.addEventListener("submit", (event) => {
 elementi.promemoriaCancel.addEventListener("click", () => setPromemoriaEditMode(null));
 elementi.filterNonPagati?.addEventListener("change", renderPromemoria);
 elementi.filterStato?.addEventListener("change", renderPromemoria);
+elementi.filterRicerca?.addEventListener("input", renderPromemoria);
 
 elementi.tabs.forEach((tab) => {
   tab.addEventListener("click", () => {

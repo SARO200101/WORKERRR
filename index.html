@@ -53,6 +53,14 @@
               <h2 id="totale-pronti">0</h2>
             </div>
             <div class="card">
+              <p>Totale costo ricambi</p>
+              <h2 id="totale-costi-pezzi">€ 0,00</h2>
+            </div>
+            <div class="card">
+              <p>Totale ricavi cliente</p>
+              <h2 id="totale-ricavi-cliente">€ 0,00</h2>
+            </div>
+            <div class="card">
               <p>Da incassare</p>
               <h2 id="totale-da-incassare">€ 0,00</h2>
             </div>
@@ -119,7 +127,7 @@
                   </select>
                 </label>
                 <label>
-                  Costo pezzi (€)
+                  Costo ricambi (€)
                   <input type="number" name="costoPezzi" step="0.01" min="0" required />
                 </label>
                 <label>
@@ -145,6 +153,10 @@
           <div class="list-section">
             <div class="section-header">
               <h3>Tutti i lavori</h3>
+              <label class="search-box">
+                <span>Cerca</span>
+                <input type="search" id="filter-ricerca" placeholder="Cliente, dispositivo o intervento" />
+              </label>
               <div class="section-actions">
                 <label class="filter-select">
                   Stato
@@ -173,6 +185,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=26"></script>
+    <script src="app.js?v=27"></script>
   </body>
 </html>

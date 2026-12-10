@@ -1,9 +1,9 @@
-const CACHE_NAME = "officina-cache-v26";
+const CACHE_NAME = "officina-cache-v27";
 const ASSETS = [
   "/",
   "/index.html",
   "/styles.css",
-  "/app.js?v=26",
+  "/app.js?v=27",
   "/manifest.json",
   "/icons/icon-192.svg",
   "/icons/icon-512.svg"

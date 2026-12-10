@@ -23,8 +23,9 @@
       </header>
 
       <nav class="tabs" role="tablist">
-        <button class="tab is-active" data-tab="promemoria" role="tab" aria-selected="true">Promemoria</button>
+        <button class="tab is-active" data-tab="promemoria" role="tab" aria-selected="true">Lavori</button>
         <button class="tab" data-tab="guadagni" role="tab" aria-selected="false">Guadagni</button>
+        <button class="tab" data-tab="nuovo-lavoro" role="tab" aria-selected="false">Nuovo lavoro</button>
       </nav>
 
       <section class="sync-bar" aria-label="Sincronizzazione cloud">
@@ -109,6 +110,36 @@
             </div>
             <div id="lista-promemoria" class="list"></div>
           </div>
+        </section>
+
+        <section class="panel" id="guadagni" role="tabpanel">
+          <div class="cards cards-guadagni">
+            <div class="card is-highlight">
+              <p>Utile mese corrente</p>
+              <h2 id="utile-mese-corrente">€ 0,00</h2>
+            </div>
+            <div class="card">
+              <p>Utile totale</p>
+              <h2 id="utile-totale">€ 0,00</h2>
+            </div>
+          </div>
+          <div class="list-section">
+            <div class="section-header">
+              <div>
+                <h3>Utile per mese</h3>
+                <p class="item-meta">Solo lavori consegnati e pagati: prezzo cliente meno costo ricambi.</p>
+              </div>
+            </div>
+            <div id="lista-guadagni" class="list"></div>
+          </div>
+          <div class="list-section">
+            <div class="section-header">
+              <h3>Lavori fatti</h3>
+            </div>
+            <div id="lista-lavori-fatti" class="list"></div>
+          </div>
+        </section>
+        <section class="panel" id="nuovo-lavoro" role="tabpanel">
           <div class="form-section">
             <h3 id="form-title">Nuovo lavoro</h3>
             <form id="form-promemoria" autocomplete="off">
@@ -180,34 +211,6 @@
                 <button class="ghost" type="button" id="promemoria-cancel">Annulla modifica</button>
               </div>
             </form>
-          </div>
-        </section>
-
-        <section class="panel" id="guadagni" role="tabpanel">
-          <div class="cards cards-guadagni">
-            <div class="card is-highlight">
-              <p>Utile mese corrente</p>
-              <h2 id="utile-mese-corrente">€ 0,00</h2>
-            </div>
-            <div class="card">
-              <p>Utile totale</p>
-              <h2 id="utile-totale">€ 0,00</h2>
-            </div>
-          </div>
-          <div class="list-section">
-            <div class="section-header">
-              <div>
-                <h3>Utile per mese</h3>
-                <p class="item-meta">Solo lavori consegnati e pagati: prezzo cliente meno costo ricambi.</p>
-              </div>
-            </div>
-            <div id="lista-guadagni" class="list"></div>
-          </div>
-          <div class="list-section">
-            <div class="section-header">
-              <h3>Lavori fatti</h3>
-            </div>
-            <div id="lista-lavori-fatti" class="list"></div>
           </div>
         </section>
       </main>

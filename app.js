@@ -293,7 +293,7 @@ const creaSchedaLavoro = (p, compatta = false) => {
 
   item.querySelector("[data-edit]").addEventListener("click", () => {
     setPromemoriaEditMode(p);
-    elementi.formPromemoria.scrollIntoView({ behavior: "smooth", block: "start" });
+    cambiaTab("nuovo-lavoro");
   });
 
   item.querySelector("[data-remove]").addEventListener("click", () => {
@@ -524,27 +524,34 @@ elementi.formPromemoria.addEventListener("submit", (event) => {
   setPromemoriaEditMode(null);
   aggiornaUI();
   scheduleUpload();
+  cambiaTab(payload.statoLavoro === "consegnato" ? "guadagni" : "promemoria");
 });
 
-elementi.promemoriaCancel.addEventListener("click", () => setPromemoriaEditMode(null));
+elementi.promemoriaCancel.addEventListener("click", () => {
+  setPromemoriaEditMode(null);
+  cambiaTab("promemoria");
+});
 document.getElementById("nuovo-lavoro-btn")?.addEventListener("click", () => {
   setPromemoriaEditMode(null);
-  elementi.formPromemoria.scrollIntoView({ behavior: "smooth", block: "start" });
+  cambiaTab("nuovo-lavoro");
 });
 elementi.filterNonPagati?.addEventListener("change", renderPromemoria);
 elementi.filterStato?.addEventListener("change", renderPromemoria);
 elementi.filterRicerca?.addEventListener("input", renderPromemoria);
 
-elementi.tabs.forEach((tab) => {
-  tab.addEventListener("click", () => {
-    elementi.tabs.forEach((t) => {
-      t.classList.toggle("is-active", t === tab);
-      t.setAttribute("aria-selected", t === tab ? "true" : "false");
-    });
-    elementi.panels.forEach((panel) =>
-      panel.classList.toggle("is-active", panel.id === tab.dataset.tab)
-    );
+const cambiaTab = (nome) => {
+  elementi.tabs.forEach((t) => {
+    t.classList.toggle("is-active", t.dataset.tab === nome);
+    t.setAttribute("aria-selected", t.dataset.tab === nome ? "true" : "false");
   });
+  elementi.panels.forEach((panel) =>
+    panel.classList.toggle("is-active", panel.id === nome)
+  );
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+elementi.tabs.forEach((tab) => {
+  tab.addEventListener("click", () => cambiaTab(tab.dataset.tab));
 });
 
 const normalizeItem = (item) => ({ ...item, updatedAt: item.updatedAt || 0 });

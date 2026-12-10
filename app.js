@@ -312,7 +312,30 @@ const renderDaFare = () => {
   lavori.forEach((p) => elementi.listaDaFare.appendChild(creaSchedaLavoro(p, true)));
 };
 
+let renderInAttesa = false;
+const staInteragendo = () => {
+  const el = document.activeElement;
+  return Boolean(
+    el &&
+      el.id !== "filter-ricerca" &&
+      ["SELECT", "INPUT", "TEXTAREA"].includes(el.tagName)
+  );
+};
+
+document.addEventListener("focusout", () => {
+  setTimeout(() => {
+    if (renderInAttesa && !staInteragendo()) {
+      renderInAttesa = false;
+      aggiornaUI();
+    }
+  }, 350);
+});
+
 const renderPromemoria = () => {
+  if (staInteragendo()) {
+    renderInAttesa = true;
+    return;
+  }
   elementi.listaPromemoria.innerHTML = "";
   const statoFiltro = elementi.filterStato?.value || "";
   const soloNonPagati = elementi.filterNonPagati?.checked;
@@ -557,6 +580,7 @@ const uploadToCloud = async () => {
 };
 
 const downloadFromCloud = async () => {
+  if (staInteragendo()) return;
   if (!navigator.onLine) {
     setSyncStatus("Senza rete");
     return;
@@ -593,10 +617,11 @@ const downloadFromCloud = async () => {
   }
 
   lastCloudUpdatedAt = data.updatedAt || lastCloudUpdatedAt;
+  const prima = JSON.stringify(state);
   unisciDatiCloud(data.data);
   aggiornaUI();
   setSyncStatus("Sincronizzato");
-  scheduleUpload();
+  if (JSON.stringify(state) !== prima) scheduleUpload();
 };
 
 const scheduleUpload = (() => {

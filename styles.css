@@ -396,3 +396,46 @@ button:hover {
     grid-template-columns: 1fr;
   }
 }
+
+.group-title {
+  margin: 18px 0 2px;
+  color: var(--accent);
+  font-size: 15px;
+}
+
+.next-action {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.item-actions button.primary {
+  margin-top: 0;
+}
+
+.state-badge {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.filter-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.filter-select select {
+  padding: 8px 10px;
+}

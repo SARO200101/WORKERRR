@@ -1,68 +1,24 @@
-const STORAGE_KEYS = {
-  investimenti: "officina_investimenti_v1",
-  trades: "officina_trades_v1",
-  promemoria: "officina_promemoria_v1",
-  syncKey: "officina_sync_key_v1",
+const STATI_LAVORO = {
+  "da-analizzare": { label: "Da analizzare", action: "Analizzare il dispositivo", rank: 0 },
+  "preventivo-da-fare": { label: "Preventivo da fare", action: "Fare il preventivo", rank: 1 },
+  "in-attesa-cliente": { label: "In attesa cliente", action: "Aspettare risposta del cliente", rank: 2 },
+  "ricambi-da-ordinare": { label: "Ricambi da ordinare", action: "Ordinare i ricambi", rank: 3 },
+  "in-attesa-ricambi": { label: "In attesa ricambi", action: "Aspettare i ricambi", rank: 4 },
+  "ricambi-arrivati": { label: "Ricambi arrivati", action: "Iniziare la riparazione", rank: 5 },
+  "in-lavorazione": { label: "In lavorazione", action: "Completare la riparazione", rank: 6 },
+  "pronto-da-consegnare": { label: "Pronto da consegnare", action: "Consegnare al cliente", rank: 7 },
+  consegnato: { label: "Consegnato", action: "Lavoro chiuso", rank: 8 },
 };
 
-const formatCurrency = (value) =>
-  new Intl.NumberFormat("it-IT", {
-    style: "currency",
-    currency: "EUR",
-  }).format(value);
-
-const loadData = () => [];
-const saveData = () => {};
-
-const DELETED_KEYS = {
-  investimenti: "officina_deleted_investimenti_v1",
-  trades: "officina_deleted_trades_v1",
-  promemoria: "officina_deleted_promemoria_v1",
-};
-
-const normalizeItem = (item) => ({
-  ...item,
-  updatedAt: item.updatedAt || 0,
-});
-
-const applyTombstones = (items, tombstones) => {
-  const deletedMap = new Map(tombstones.map((t) => [t.id, t.deletedAt || 0]));
-  return items.filter((item) => {
-    const deletedAt = deletedMap.get(item.id);
-    return !deletedAt || (item.updatedAt || 0) > deletedAt;
-  });
-};
-
-const mergeById = (localItems, cloudItems, tombstones = null) => {
-  const map = new Map();
-  localItems.forEach((item) => {
-    map.set(item.id, normalizeItem(item));
-  });
-  cloudItems.forEach((item) => {
-    const normalized = normalizeItem(item);
-    const existing = map.get(normalized.id);
-    if (!existing || normalized.updatedAt > existing.updatedAt) {
-      map.set(normalized.id, normalized);
-    }
-  });
-  const merged = Array.from(map.values());
-  return tombstones ? applyTombstones(merged, tombstones) : merged;
-};
-
-const mergeTombstones = (localTombstones, cloudTombstones) => {
-  const map = new Map();
-  localTombstones.forEach((t) => {
-    map.set(t.id, { id: t.id, deletedAt: t.deletedAt || 0 });
-  });
-  cloudTombstones.forEach((t) => {
-    const deletedAt = t.deletedAt || 0;
-    const existing = map.get(t.id);
-    if (!existing || deletedAt > existing.deletedAt) {
-      map.set(t.id, { id: t.id, deletedAt });
-    }
-  });
-  return Array.from(map.values());
-};
+const ORDINE_STATI = Object.keys(STATI_LAVORO);
+const STATI_DA_FARE = new Set([
+  "da-analizzare",
+  "preventivo-da-fare",
+  "ricambi-da-ordinare",
+  "ricambi-arrivati",
+  "in-lavorazione",
+  "pronto-da-consegnare",
+]);
 
 const state = {
   investimenti: [],
@@ -78,95 +34,286 @@ const deletedState = {
   valoriMensili: [],
 };
 
-const saveDeleted = () => {};
-
 let lastCloudUpdatedAt = 0;
-
-const getLocalUpdatedAt = () => {
-  const allItems = [
-    ...state.investimenti,
-    ...state.trades,
-    ...state.promemoria,
-    ...state.valoriMensili,
-  ];
-  const allDeletes = [
-    ...deletedState.investimenti,
-    ...deletedState.trades,
-    ...deletedState.promemoria,
-    ...deletedState.valoriMensili,
-  ];
-  const maxItems = allItems.reduce((acc, item) => Math.max(acc, item.updatedAt || 0), 0);
-  const maxDeletes = allDeletes.reduce(
-    (acc, item) => Math.max(acc, item.deletedAt || 0),
-    0
-  );
-  return Math.max(maxItems, maxDeletes);
-};
-
-const isCloudEmpty = (payload) => {
-  if (!payload) return true;
-  const { investimenti = [], trades = [], promemoria = [], valoriMensili = [], deleted } = payload;
-  const deletedTotal = deleted
-    ? (deleted.investimenti?.length || 0) +
-      (deleted.trades?.length || 0) +
-      (deleted.promemoria?.length || 0) +
-      (deleted.valoriMensili?.length || 0)
-    : 0;
-  return (
-    investimenti.length === 0 &&
-    trades.length === 0 &&
-    promemoria.length === 0 &&
-    valoriMensili.length === 0 &&
-    deletedTotal === 0
-  );
-};
 
 const elementi = {
   tabs: document.querySelectorAll(".tab"),
   panels: document.querySelectorAll(".panel"),
-  formInvestimento: document.getElementById("form-investimento"),
-  listaInvestimenti: document.getElementById("lista-investimenti"),
-  formTrade: document.getElementById("form-trade"),
-  listaTrades: document.getElementById("lista-trades"),
-  formMensile: document.getElementById("form-mensile"),
-  listaMensile: document.getElementById("lista-mensile"),
   formPromemoria: document.getElementById("form-promemoria"),
+  formTitle: document.getElementById("form-title"),
   listaPromemoria: document.getElementById("lista-promemoria"),
-  totaleInvestito: document.getElementById("totale-investito"),
-  totaleAcquisti: document.getElementById("totale-acquisti"),
-  totaleVendite: document.getElementById("totale-vendite"),
-  totaleProfitto: document.getElementById("totale-profitto"),
-  totaleCostiPezzi: document.getElementById("totale-costi-pezzi"),
-  totaleRicaviCliente: document.getElementById("totale-ricavi-cliente"),
+  listaDaFare: document.getElementById("lista-da-fare"),
+  totaleDaSeguire: document.getElementById("totale-da-seguire"),
+  totalePreventivi: document.getElementById("totale-preventivi"),
+  totaleAttesaRicambi: document.getElementById("totale-attesa-ricambi"),
+  totalePronti: document.getElementById("totale-pronti"),
   totaleDaIncassare: document.getElementById("totale-da-incassare"),
   totaleMargine: document.getElementById("totale-margine"),
   filterNonPagati: document.getElementById("filter-non-pagati"),
+  filterStato: document.getElementById("filter-stato"),
   syncStatus: document.getElementById("sync-status"),
   promemoriaSubmit: document.getElementById("promemoria-submit"),
   promemoriaCancel: document.getElementById("promemoria-cancel"),
 };
 
-const promemoriaFormDefaults = {
-  statoCliente: "in-lavorazione",
-  pagato: "no",
+const formatCurrency = (value) =>
+  new Intl.NumberFormat("it-IT", {
+    style: "currency",
+    currency: "EUR",
+  }).format(value || 0);
+
+const escapeHtml = (value) =>
+  String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+
+const getSyncKey = () => "principale";
+
+const setSyncStatus = (message) => {
+  elementi.syncStatus.textContent = message;
+  elementi.syncStatus.classList.toggle(
+    "is-error",
+    message.toLowerCase().includes("errore")
+  );
+};
+
+const statoDaVecchiCampi = (p) => {
+  if (p.completato) return "pronto-da-consegnare";
+  if (p.prodottiArrivati) return "ricambi-arrivati";
+  if (p.prodottiOrdinati) return "in-attesa-ricambi";
+  if (p.statoCliente === "attesa-cliente") return "in-attesa-cliente";
+  if (p.analisiFatta) return "preventivo-da-fare";
+  return "in-lavorazione";
+};
+
+const sincronizzaCampiLegacy = (p) => {
+  const rank = STATI_LAVORO[p.statoLavoro]?.rank ?? 6;
+  p.analisiFatta = rank >= STATI_LAVORO["preventivo-da-fare"].rank;
+  p.prodottiOrdinati = rank >= STATI_LAVORO["in-attesa-ricambi"].rank;
+  p.prodottiArrivati = rank >= STATI_LAVORO["ricambi-arrivati"].rank;
+  p.completato = rank >= STATI_LAVORO["pronto-da-consegnare"].rank;
+  p.statoCliente =
+    p.statoLavoro === "in-attesa-cliente" ? "attesa-cliente" : "in-lavorazione";
+  return p;
+};
+
+const normalizzaPromemoria = (p) => {
+  const mancavaStato = !STATI_LAVORO[p.statoLavoro];
+  if (mancavaStato) {
+    p.statoLavoro = statoDaVecchiCampi(p);
+    p.updatedAt = Date.now();
+  }
+  p.scadenza = p.scadenza || "";
+  p.prossimaAzione = p.prossimaAzione || "";
+  return sincronizzaCampiLegacy(p);
+};
+
+const normalizzaTutti = () => {
+  state.promemoria = state.promemoria.map(normalizzaPromemoria);
+};
+
+const prossimaAzione = (p) =>
+  p.prossimaAzione?.trim() || STATI_LAVORO[p.statoLavoro]?.action || "Controllare il lavoro";
+
+const dataValida = (value) => {
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const scadenzaInfo = (p) => {
+  if (!p.scadenza || p.statoLavoro === "consegnato") return null;
+  const scadenza = dataValida(p.scadenza);
+  if (!scadenza) return null;
+  const oggi = new Date();
+  oggi.setHours(0, 0, 0, 0);
+  const giorni = Math.round((scadenza - oggi) / 86400000);
+  if (giorni < 0) return { label: `Scaduto da ${Math.abs(giorni)} giorni`, classe: "danger", giorni };
+  if (giorni === 0) return { label: "Scade oggi", classe: "warning", giorni };
+  if (giorni === 1) return { label: "Scade domani", classe: "warning", giorni };
+  return { label: `Scadenza ${p.scadenza}`, classe: "", giorni };
+};
+
+const ordinaLavori = (a, b) => {
+  const scadenzaA = scadenzaInfo(a)?.giorni ?? 9999;
+  const scadenzaB = scadenzaInfo(b)?.giorni ?? 9999;
+  if (scadenzaA !== scadenzaB) return scadenzaA - scadenzaB;
+  const rankA = STATI_LAVORO[a.statoLavoro]?.rank ?? 99;
+  const rankB = STATI_LAVORO[b.statoLavoro]?.rank ?? 99;
+  if (rankA !== rankB) return rankA - rankB;
+  return String(a.data || "").localeCompare(String(b.data || ""));
+};
+
+const calcolaTotali = () => {
+  normalizzaTutti();
+  const daSeguire = state.promemoria.filter((p) => p.statoLavoro !== "consegnato");
+  elementi.totaleDaSeguire.textContent = daSeguire.length;
+  elementi.totalePreventivi.textContent = state.promemoria.filter(
+    (p) => p.statoLavoro === "preventivo-da-fare"
+  ).length;
+  elementi.totaleAttesaRicambi.textContent = state.promemoria.filter(
+    (p) => p.statoLavoro === "in-attesa-ricambi"
+  ).length;
+  elementi.totalePronti.textContent = state.promemoria.filter(
+    (p) => p.statoLavoro === "pronto-da-consegnare"
+  ).length;
+  elementi.totaleDaIncassare.textContent = formatCurrency(
+    state.promemoria
+      .filter((p) => !p.pagato)
+      .reduce((acc, p) => acc + (p.prezzoCliente || 0), 0)
+  );
+  elementi.totaleMargine.textContent = formatCurrency(
+    state.promemoria.reduce(
+      (acc, p) => acc + (p.prezzoCliente || 0) - (p.costoPezzi || 0),
+      0
+    )
+  );
+};
+
+const creaSchedaLavoro = (p, compatta = false) => {
+  const item = document.createElement("div");
+  const scadenza = scadenzaInfo(p);
+  const stato = STATI_LAVORO[p.statoLavoro];
+  const indiceStato = ORDINE_STATI.indexOf(p.statoLavoro);
+  const prossimoStato = ORDINE_STATI[indiceStato + 1];
+  item.className = `item${p.statoLavoro === "consegnato" ? " is-good" : scadenza?.giorni < 0 ? " is-open" : ""}`;
+
+  item.innerHTML = `
+    <div class="item-header">
+      <div>
+        <div class="item-title">${escapeHtml(p.dispositivo)}</div>
+        <div class="item-meta">${escapeHtml(p.intervento)} · ${escapeHtml(p.data)}</div>
+        <div class="item-meta">${escapeHtml(p.nome)} ${escapeHtml(p.cognome)}</div>
+      </div>
+      <div class="badge-group">
+        <div class="badge state-badge">${escapeHtml(stato.label)}</div>
+        ${scadenza ? `<div class="badge ${scadenza.classe}">${escapeHtml(scadenza.label)}</div>` : ""}
+      </div>
+    </div>
+    <div class="next-action"><strong>Prossima azione:</strong> ${escapeHtml(prossimaAzione(p))}</div>
+    ${compatta ? "" : `
+      <div class="item-header">
+        <div class="item-meta">Costo pezzi</div>
+        <strong>${formatCurrency(p.costoPezzi || 0)}</strong>
+      </div>
+      <div class="item-header">
+        <div class="item-meta">Prezzo cliente</div>
+        <strong>${formatCurrency(p.prezzoCliente || 0)}</strong>
+      </div>
+      <div class="item-header">
+        <div class="item-meta">Pagamento</div>
+        <div class="badge ${p.pagato ? "success" : "warning"}">${p.pagato ? "pagato" : "da pagare"}</div>
+      </div>
+      <div class="item-meta">${escapeHtml(p.note || "Nessuna nota")}</div>
+    `}
+    <div class="item-actions">
+      ${prossimoStato ? `<button class="primary" data-next="${escapeHtml(p.id)}">Avanti: ${escapeHtml(STATI_LAVORO[prossimoStato].label)}</button>` : ""}
+      <button class="ghost" data-pay="${escapeHtml(p.id)}">${p.pagato ? "Segna non pagato" : "Segna pagato"}</button>
+      <button class="ghost" data-edit="${escapeHtml(p.id)}">Modifica</button>
+      <button class="ghost" data-remove="${escapeHtml(p.id)}">Rimuovi</button>
+    </div>
+  `;
+
+  item.querySelector("[data-next]")?.addEventListener("click", () => {
+    p.statoLavoro = prossimoStato;
+    p.prossimaAzione = "";
+    sincronizzaCampiLegacy(p);
+    p.updatedAt = Date.now();
+    aggiornaUI();
+    scheduleUpload();
+  });
+
+  item.querySelector("[data-pay]").addEventListener("click", () => {
+    p.pagato = !p.pagato;
+    p.updatedAt = Date.now();
+    aggiornaUI();
+    scheduleUpload();
+  });
+
+  item.querySelector("[data-edit]").addEventListener("click", () => {
+    setPromemoriaEditMode(p);
+    elementi.formPromemoria.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  item.querySelector("[data-remove]").addEventListener("click", () => {
+    if (!window.confirm("Rimuovere questo lavoro?")) return;
+    state.promemoria = state.promemoria.filter((x) => x.id !== p.id);
+    deletedState.promemoria.push({ id: p.id, deletedAt: Date.now() });
+    aggiornaUI();
+    scheduleUpload();
+  });
+
+  return item;
+};
+
+const renderDaFare = () => {
+  elementi.listaDaFare.innerHTML = "";
+  const lavori = state.promemoria
+    .filter((p) => {
+      const scadenza = scadenzaInfo(p);
+      return STATI_DA_FARE.has(p.statoLavoro) || (scadenza && scadenza.giorni <= 1);
+    })
+    .slice()
+    .sort(ordinaLavori);
+
+  if (lavori.length === 0) {
+    elementi.listaDaFare.innerHTML = '<p class="item-meta">Nessuna azione urgente. Controlla gli stati in attesa più sotto.</p>';
+    return;
+  }
+  lavori.forEach((p) => elementi.listaDaFare.appendChild(creaSchedaLavoro(p, true)));
+};
+
+const renderPromemoria = () => {
+  elementi.listaPromemoria.innerHTML = "";
+  const statoFiltro = elementi.filterStato?.value || "";
+  const soloNonPagati = elementi.filterNonPagati?.checked;
+  const lavori = state.promemoria
+    .filter((p) => !statoFiltro || p.statoLavoro === statoFiltro)
+    .filter((p) => !soloNonPagati || !p.pagato)
+    .slice()
+    .sort(ordinaLavori);
+
+  if (lavori.length === 0) {
+    elementi.listaPromemoria.innerHTML = '<p class="item-meta">Nessun lavoro con questi filtri.</p>';
+    return;
+  }
+
+  ORDINE_STATI.forEach((stato) => {
+    const gruppo = lavori.filter((p) => p.statoLavoro === stato);
+    if (gruppo.length === 0) return;
+    const titolo = document.createElement("h4");
+    titolo.className = "group-title";
+    titolo.textContent = `${STATI_LAVORO[stato].label} (${gruppo.length})`;
+    elementi.listaPromemoria.appendChild(titolo);
+    gruppo.forEach((p) => elementi.listaPromemoria.appendChild(creaSchedaLavoro(p)));
+  });
+};
+
+const aggiornaUI = () => {
+  calcolaTotali();
+  renderDaFare();
+  renderPromemoria();
 };
 
 const setPromemoriaEditMode = (item) => {
   if (item) {
+    normalizzaPromemoria(item);
     elementi.formPromemoria.dataset.editId = item.id;
-    elementi.formPromemoria.data.value = item.data;
-    elementi.formPromemoria.dispositivo.value = item.dispositivo;
-    elementi.formPromemoria.intervento.value = item.intervento;
-    elementi.formPromemoria.nome.value = item.nome;
-    elementi.formPromemoria.cognome.value = item.cognome;
+    elementi.formPromemoria.data.value = item.data || "";
+    elementi.formPromemoria.scadenza.value = item.scadenza || "";
+    elementi.formPromemoria.dispositivo.value = item.dispositivo || "";
+    elementi.formPromemoria.intervento.value = item.intervento || "";
+    elementi.formPromemoria.nome.value = item.nome || "";
+    elementi.formPromemoria.cognome.value = item.cognome || "";
+    elementi.formPromemoria.statoLavoro.value = item.statoLavoro;
+    elementi.formPromemoria.pagato.value = item.pagato ? "si" : "no";
     elementi.formPromemoria.costoPezzi.value = item.costoPezzi ?? 0;
     elementi.formPromemoria.prezzoCliente.value = item.prezzoCliente ?? 0;
-    elementi.formPromemoria.statoCliente.value = item.statoCliente || "in-lavorazione";
-    elementi.formPromemoria.pagato.value = item.pagato ? "si" : "no";
-    elementi.formPromemoria.analisiFatta.checked = !!item.analisiFatta;
-    elementi.formPromemoria.prodottiOrdinati.checked = !!item.prodottiOrdinati;
-    elementi.formPromemoria.prodottiArrivati.checked = !!item.prodottiArrivati;
+    elementi.formPromemoria.prossimaAzione.value = item.prossimaAzione || "";
     elementi.formPromemoria.note.value = item.note || "";
+    elementi.formTitle.textContent = "Modifica lavoro";
     elementi.promemoriaSubmit.textContent = "Salva modifiche";
     elementi.promemoriaCancel.style.display = "inline-flex";
     return;
@@ -174,396 +321,13 @@ const setPromemoriaEditMode = (item) => {
 
   delete elementi.formPromemoria.dataset.editId;
   elementi.formPromemoria.reset();
-  elementi.formPromemoria.statoCliente.value = promemoriaFormDefaults.statoCliente;
-  elementi.formPromemoria.pagato.value = promemoriaFormDefaults.pagato;
-  elementi.formPromemoria.analisiFatta.checked = false;
-  elementi.formPromemoria.prodottiOrdinati.checked = false;
-  elementi.formPromemoria.prodottiArrivati.checked = false;
-  elementi.promemoriaSubmit.textContent = "Aggiungi promemoria";
+  elementi.formPromemoria.data.value = new Date().toISOString().slice(0, 10);
+  elementi.formPromemoria.statoLavoro.value = "in-lavorazione";
+  elementi.formPromemoria.pagato.value = "no";
+  elementi.formTitle.textContent = "Nuovo lavoro";
+  elementi.promemoriaSubmit.textContent = "Aggiungi lavoro";
   elementi.promemoriaCancel.style.display = "none";
 };
-
-const getSyncKey = () => {
-  const key = "principale";
-  return key;
-};
-
-const setSyncStatus = (message) => {
-  elementi.syncStatus.textContent = message;
-  if (message.toLowerCase().includes("errore")) {
-    elementi.syncStatus.classList.add("is-error");
-  } else {
-    elementi.syncStatus.classList.remove("is-error");
-  }
-};
-
-const calcolaTotali = () => {
-  const investito = state.investimenti.reduce((acc, t) => acc + t.importo, 0);
-  const acquisti = state.trades
-    .filter((t) => t.tipo === "acquisto")
-    .reduce((acc, t) => acc + t.importo, 0);
-  const vendite = state.trades
-    .filter((t) => t.tipo === "vendita")
-    .reduce((acc, t) => acc + t.importo, 0);
-  const profitto = vendite - acquisti;
-  const costiPezzi = state.promemoria.reduce(
-    (acc, p) => acc + (p.costoPezzi || 0),
-    0
-  );
-  const ricaviCliente = state.promemoria.reduce(
-    (acc, p) => acc + (p.prezzoCliente || 0),
-    0
-  );
-  const daIncassare = state.promemoria
-    .filter((p) => !p.pagato)
-    .reduce((acc, p) => acc + (p.prezzoCliente || 0), 0);
-  const margine = ricaviCliente - costiPezzi;
-
-  elementi.totaleInvestito.textContent = formatCurrency(investito);
-  elementi.totaleAcquisti.textContent = formatCurrency(acquisti);
-  elementi.totaleVendite.textContent = formatCurrency(vendite);
-  elementi.totaleProfitto.textContent = formatCurrency(profitto);
-  elementi.totaleCostiPezzi.textContent = formatCurrency(costiPezzi);
-  elementi.totaleRicaviCliente.textContent = formatCurrency(ricaviCliente);
-  elementi.totaleDaIncassare.textContent = formatCurrency(daIncassare);
-  elementi.totaleMargine.textContent = formatCurrency(margine);
-};
-
-const formatMonth = (monthValue) => {
-  if (!monthValue) return "";
-  const [year, month] = monthValue.split("-");
-  return `${month}/${year}`;
-};
-
-const getMonthlyDeltas = (items) => {
-  const sorted = items
-    .slice()
-    .sort((a, b) => new Date(`${a.mese}-01`) - new Date(`${b.mese}-01`));
-  const deltas = new Map();
-  let previous = null;
-  sorted.forEach((item) => {
-    const delta = previous ? item.valore - previous.valore : 0;
-    deltas.set(item.id, delta);
-    previous = item;
-  });
-  return deltas;
-};
-
-const renderInvestimenti = () => {
-  elementi.listaInvestimenti.innerHTML = "";
-
-  if (state.investimenti.length === 0) {
-    elementi.listaInvestimenti.innerHTML =
-      '<p class="item-meta">Nessun investimento registrato.</p>';
-    return;
-  }
-
-  state.investimenti
-    .slice()
-    .sort((a, b) => new Date(b.data) - new Date(a.data))
-    .forEach((t) => {
-      const item = document.createElement("div");
-      item.className = "item";
-
-      item.innerHTML = `
-        <div class="item-header">
-          <div>
-            <div class="item-title">${t.titolo}</div>
-            <div class="item-meta">${t.data} · ${t.note || "Nessuna nota"}</div>
-          </div>
-          <div class="badge">investimento</div>
-        </div>
-        <div class="item-header">
-          <div class="item-meta">Importo</div>
-          <strong>${formatCurrency(t.importo)}</strong>
-        </div>
-        <button class="ghost" data-remove="${t.id}">Rimuovi</button>
-      `;
-
-      item.querySelector("button").addEventListener("click", () => {
-        state.investimenti = state.investimenti.filter((x) => x.id !== t.id);
-        deletedState.investimenti.push({ id: t.id, deletedAt: Date.now() });
-        aggiornaUI();
-        scheduleUpload();
-      });
-
-      elementi.listaInvestimenti.appendChild(item);
-    });
-};
-
-const renderValoriMensili = () => {
-  elementi.listaMensile.innerHTML = "";
-
-  if (state.valoriMensili.length === 0) {
-    elementi.listaMensile.innerHTML =
-      '<p class="item-meta">Nessun valore mensile registrato.</p>';
-    return;
-  }
-
-  const deltas = getMonthlyDeltas(state.valoriMensili);
-
-  state.valoriMensili
-    .slice()
-    .sort((a, b) => new Date(`${b.mese}-01`) - new Date(`${a.mese}-01`))
-    .forEach((item) => {
-      const delta = deltas.get(item.id) || 0;
-      const deltaClass = delta >= 0 ? "success" : "danger";
-      const deltaLabel = delta >= 0 ? `+ ${formatCurrency(delta)}` : formatCurrency(delta);
-      const entry = document.createElement("div");
-      entry.className = "item";
-      entry.innerHTML = `
-        <div class="item-header">
-          <div>
-            <div class="item-title">${formatMonth(item.mese)}</div>
-            <div class="item-meta">${item.note || "Nessuna nota"}</div>
-          </div>
-          <div class="badge ${deltaClass}">${deltaLabel}</div>
-        </div>
-        <div class="item-header">
-          <div class="item-meta">Valore al 01</div>
-          <strong>${formatCurrency(item.valore)}</strong>
-        </div>
-        <button class="ghost" data-remove="${item.id}">Rimuovi</button>
-      `;
-
-      entry.querySelector("button").addEventListener("click", () => {
-        state.valoriMensili = state.valoriMensili.filter((x) => x.id !== item.id);
-        deletedState.valoriMensili.push({ id: item.id, deletedAt: Date.now() });
-        aggiornaUI();
-        scheduleUpload();
-      });
-
-      elementi.listaMensile.appendChild(entry);
-    });
-};
-
-const renderTrades = () => {
-  elementi.listaTrades.innerHTML = "";
-
-  if (state.trades.length === 0) {
-    elementi.listaTrades.innerHTML =
-      '<p class="item-meta">Nessun acquisto o vendita registrata.</p>';
-    return;
-  }
-
-  state.trades
-    .slice()
-    .sort((a, b) => new Date(b.data) - new Date(a.data))
-    .forEach((t) => {
-      const item = document.createElement("div");
-      item.className = "item";
-      const badgeClass = t.tipo === "vendita" ? "success" : "danger";
-      const segno = t.tipo === "vendita" ? "+" : "-";
-
-      item.innerHTML = `
-        <div class="item-header">
-          <div>
-            <div class="item-title">${t.titolo}</div>
-            <div class="item-meta">${t.data} · ${t.note || "Nessuna nota"}</div>
-          </div>
-          <div class="badge ${badgeClass}">${t.tipo}</div>
-        </div>
-        <div class="item-header">
-          <div class="item-meta">Importo</div>
-          <strong>${segno} ${formatCurrency(t.importo)}</strong>
-        </div>
-        <button class="ghost" data-remove="${t.id}">Rimuovi</button>
-      `;
-
-      item.querySelector("button").addEventListener("click", () => {
-        state.trades = state.trades.filter((x) => x.id !== t.id);
-        deletedState.trades.push({ id: t.id, deletedAt: Date.now() });
-        aggiornaUI();
-        scheduleUpload();
-      });
-
-      elementi.listaTrades.appendChild(item);
-    });
-};
-
-const renderPromemoria = () => {
-  elementi.listaPromemoria.innerHTML = "";
-  const mostraSoloNonPagati = elementi.filterNonPagati?.checked;
-  const promemoriaFiltrati = mostraSoloNonPagati
-    ? state.promemoria.filter((p) => !p.pagato)
-    : state.promemoria;
-
-  if (promemoriaFiltrati.length === 0) {
-    elementi.listaPromemoria.innerHTML = mostraSoloNonPagati
-      ? '<p class="item-meta">Nessun promemoria da incassare.</p>'
-      : '<p class="item-meta">Nessun promemoria attivo.</p>';
-    return;
-  }
-
-  promemoriaFiltrati
-    .slice()
-    .sort((a, b) => {
-      const aRank = a.completato && a.pagato ? 2 : a.completato || a.pagato ? 1 : 0;
-      const bRank = b.completato && b.pagato ? 2 : b.completato || b.pagato ? 1 : 0;
-      if (aRank !== bRank) return aRank - bRank;
-      return new Date(a.data) - new Date(b.data);
-    })
-    .forEach((p) => {
-      const item = document.createElement("div");
-      const isGood = p.completato && p.pagato;
-      const isWarning = (p.completato && !p.pagato) || (!p.completato && p.pagato);
-      const statusClass = isGood ? " is-good" : isWarning ? " is-warning" : " is-open";
-      item.className = `item${statusClass}`;
-      const statoClasse = p.completato ? "success" : "danger";
-      const pagatoClasse = p.pagato ? "success" : "warning";
-      const analisiClasse = p.analisiFatta ? "success" : "";
-      const ordinatiClasse = p.prodottiOrdinati ? "success" : "";
-      const arrivatiClasse = p.prodottiArrivati ? "success" : "";
-      item.innerHTML = `
-        <div class="item-header">
-          <div>
-            <div class="item-title">${p.dispositivo}</div>
-            <div class="item-meta">${p.intervento} · ${p.data}</div>
-            <div class="item-meta">${p.nome} ${p.cognome}</div>
-          </div>
-          <div class="badge ${statoClasse}">${
-            p.completato ? "fatto" : "aperto"
-          }</div>
-        </div>
-        <div class="item-header">
-          <div class="item-meta">Costo pezzi</div>
-          <strong>${formatCurrency(p.costoPezzi || 0)}</strong>
-        </div>
-        <div class="item-header">
-          <div class="item-meta">Prezzo cliente</div>
-          <strong>${formatCurrency(p.prezzoCliente || 0)}</strong>
-        </div>
-        <div class="item-header">
-          <div class="item-meta">Pagamento</div>
-          <div class="badge ${pagatoClasse}">${p.pagato ? "pagato" : "da pagare"}</div>
-        </div>
-        <div class="item-header">
-          <div class="item-meta">Stato cliente</div>
-          <div class="badge">${p.statoCliente === "attesa-cliente" ? "attesa cliente" : "in lavorazione"}</div>
-        </div>
-        <div class="item-header">
-          <div class="item-meta">Avanzamento</div>
-          <div class="badge-group">
-            <div class="badge ${analisiClasse}">analisi</div>
-            <div class="badge ${ordinatiClasse}">ordinati</div>
-            <div class="badge ${arrivatiClasse}">arrivati</div>
-          </div>
-        </div>
-        <div class="item-meta">${p.note || "Nessuna nota"}</div>
-        <div class="item-header">
-          <button class="primary" data-toggle="${p.id}">${
-            p.completato ? "Riapri" : "Segna fatto"
-          }</button>
-          <button class="ghost" data-pay="${p.id}">${
-            p.pagato ? "Segna non pagato" : "Segna pagato"
-          }</button>
-          <button class="ghost" data-edit="${p.id}">Modifica</button>
-          <button class="ghost" data-remove="${p.id}">Rimuovi</button>
-        </div>
-      `;
-
-      item.querySelector("[data-toggle]").addEventListener("click", () => {
-        p.completato = !p.completato;
-        p.updatedAt = Date.now();
-        aggiornaUI();
-        scheduleUpload();
-      });
-
-      item.querySelector("[data-pay]").addEventListener("click", () => {
-        p.pagato = !p.pagato;
-        p.updatedAt = Date.now();
-        aggiornaUI();
-        scheduleUpload();
-      });
-
-      item.querySelector("[data-edit]").addEventListener("click", () => {
-        setPromemoriaEditMode(p);
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      });
-
-      item.querySelector("[data-remove]").addEventListener("click", () => {
-        state.promemoria = state.promemoria.filter((x) => x.id !== p.id);
-        deletedState.promemoria.push({ id: p.id, deletedAt: Date.now() });
-        aggiornaUI();
-        scheduleUpload();
-      });
-
-      elementi.listaPromemoria.appendChild(item);
-    });
-};
-
-const aggiornaUI = () => {
-  calcolaTotali();
-  renderInvestimenti();
-  renderValoriMensili();
-  renderTrades();
-  renderPromemoria();
-};
-
-const initTabs = () => {
-  elementi.tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      elementi.tabs.forEach((t) => t.classList.remove("is-active"));
-      elementi.panels.forEach((p) => p.classList.remove("is-active"));
-      tab.classList.add("is-active");
-      document.getElementById(tab.dataset.tab).classList.add("is-active");
-    });
-  });
-};
-
-elementi.formInvestimento.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const formData = new FormData(event.target);
-  const nuova = {
-    id: crypto.randomUUID(),
-    data: formData.get("data"),
-    titolo: formData.get("titolo"),
-    importo: Number(formData.get("importo")),
-    note: formData.get("note"),
-    updatedAt: Date.now(),
-  };
-
-  state.investimenti.push(nuova);
-  event.target.reset();
-  aggiornaUI();
-  scheduleUpload();
-});
-
-elementi.formTrade.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const formData = new FormData(event.target);
-  const nuova = {
-    id: crypto.randomUUID(),
-    data: formData.get("data"),
-    tipo: formData.get("tipo"),
-    titolo: formData.get("titolo"),
-    importo: Number(formData.get("importo")),
-    note: formData.get("note"),
-    updatedAt: Date.now(),
-  };
-
-  state.trades.push(nuova);
-  event.target.reset();
-  aggiornaUI();
-  scheduleUpload();
-});
-
-elementi.formMensile.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const formData = new FormData(event.target);
-  const nuova = {
-    id: crypto.randomUUID(),
-    mese: formData.get("mese"),
-    valore: Number(formData.get("valore")) || 0,
-    note: formData.get("note"),
-    updatedAt: Date.now(),
-  };
-
-  state.valoriMensili.push(nuova);
-  event.target.reset();
-  aggiornaUI();
-  scheduleUpload();
-});
 
 elementi.formPromemoria.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -571,64 +335,128 @@ elementi.formPromemoria.addEventListener("submit", (event) => {
   const editId = event.target.dataset.editId;
   const payload = {
     data: formData.get("data"),
+    scadenza: formData.get("scadenza") || "",
     dispositivo: formData.get("dispositivo"),
     intervento: formData.get("intervento"),
     nome: formData.get("nome"),
     cognome: formData.get("cognome"),
+    statoLavoro: formData.get("statoLavoro"),
+    pagato: formData.get("pagato") === "si",
     costoPezzi: Number(formData.get("costoPezzi")) || 0,
     prezzoCliente: Number(formData.get("prezzoCliente")) || 0,
-    statoCliente: formData.get("statoCliente"),
-    pagato: formData.get("pagato") === "si",
-    analisiFatta: formData.get("analisiFatta") === "on",
-    prodottiOrdinati: formData.get("prodottiOrdinati") === "on",
-    prodottiArrivati: formData.get("prodottiArrivati") === "on",
-    note: formData.get("note"),
+    prossimaAzione: formData.get("prossimaAzione") || "",
+    note: formData.get("note") || "",
     updatedAt: Date.now(),
   };
 
   if (editId) {
     const target = state.promemoria.find((p) => p.id === editId);
-    if (target) {
-      Object.assign(target, payload);
-    }
+    if (target) Object.assign(target, payload);
   } else {
-    state.promemoria.push({
-      id: crypto.randomUUID(),
-      completato: false,
-      analisiFatta: false,
-      prodottiOrdinati: false,
-      prodottiArrivati: false,
-      ...payload,
-    });
+    state.promemoria.push({ id: crypto.randomUUID(), ...payload });
   }
-
+  normalizzaTutti();
   setPromemoriaEditMode(null);
   aggiornaUI();
   scheduleUpload();
 });
 
-elementi.promemoriaCancel.addEventListener("click", () => {
-  setPromemoriaEditMode(null);
+elementi.promemoriaCancel.addEventListener("click", () => setPromemoriaEditMode(null));
+elementi.filterNonPagati?.addEventListener("change", renderPromemoria);
+elementi.filterStato?.addEventListener("change", renderPromemoria);
+
+elementi.tabs.forEach((tab) => {
+  tab.addEventListener("click", () => {
+    elementi.tabs.forEach((t) => {
+      t.classList.toggle("is-active", t === tab);
+      t.setAttribute("aria-selected", t === tab ? "true" : "false");
+    });
+    elementi.panels.forEach((panel) =>
+      panel.classList.toggle("is-active", panel.id === tab.dataset.tab)
+    );
+  });
 });
 
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    if ("caches" in window) {
-      const clearCaches = () => {
-        caches.keys().then((keys) =>
-          Promise.all(
-            keys
-              .filter((key) => key.startsWith("officina-cache-"))
-              .map((key) => caches.delete(key))
-          )
-        );
-      };
-      clearCaches();
-      setInterval(clearCaches, 1000);
-    }
-    navigator.serviceWorker.register("sw.js");
+const normalizeItem = (item) => ({ ...item, updatedAt: item.updatedAt || 0 });
+
+const applyTombstones = (items, tombstones = []) => {
+  const deletedMap = new Map(tombstones.map((t) => [t.id, t.deletedAt || 0]));
+  return items.filter((item) => {
+    const deletedAt = deletedMap.get(item.id);
+    return !deletedAt || (item.updatedAt || 0) > deletedAt;
   });
-}
+};
+
+const mergeById = (localItems = [], cloudItems = [], tombstones = []) => {
+  const map = new Map();
+  localItems.forEach((item) => map.set(item.id, normalizeItem(item)));
+  cloudItems.forEach((item) => {
+    const normalized = normalizeItem(item);
+    const existing = map.get(normalized.id);
+    if (!existing || normalized.updatedAt > existing.updatedAt) {
+      map.set(normalized.id, normalized);
+    }
+  });
+  return applyTombstones(Array.from(map.values()), tombstones);
+};
+
+const mergeTombstones = (localTombstones = [], cloudTombstones = []) => {
+  const map = new Map();
+  [...localTombstones, ...cloudTombstones].forEach((t) => {
+    const existing = map.get(t.id);
+    if (!existing || (t.deletedAt || 0) > existing.deletedAt) {
+      map.set(t.id, { id: t.id, deletedAt: t.deletedAt || 0 });
+    }
+  });
+  return Array.from(map.values());
+};
+
+const getLocalUpdatedAt = () => {
+  const items = [
+    ...state.investimenti,
+    ...state.trades,
+    ...state.promemoria,
+    ...state.valoriMensili,
+  ];
+  const deletes = [
+    ...deletedState.investimenti,
+    ...deletedState.trades,
+    ...deletedState.promemoria,
+    ...deletedState.valoriMensili,
+  ];
+  return Math.max(
+    0,
+    ...items.map((item) => item.updatedAt || 0),
+    ...deletes.map((item) => item.deletedAt || 0)
+  );
+};
+
+const hasLocalData = () =>
+  state.investimenti.length > 0 ||
+  state.trades.length > 0 ||
+  state.promemoria.length > 0 ||
+  state.valoriMensili.length > 0;
+
+const isCloudEmpty = (payload) => {
+  if (!payload) return true;
+  const deleted = payload.deleted || {};
+  return (
+    (payload.investimenti?.length || 0) === 0 &&
+    (payload.trades?.length || 0) === 0 &&
+    (payload.promemoria?.length || 0) === 0 &&
+    (payload.valoriMensili?.length || 0) === 0 &&
+    Object.values(deleted).every((items) => !items?.length)
+  );
+};
+
+const unisciDatiCloud = (cloudData) => {
+  const cloudDeleted = cloudData.deleted || {};
+  ["investimenti", "trades", "promemoria", "valoriMensili"].forEach((key) => {
+    deletedState[key] = mergeTombstones(deletedState[key], cloudDeleted[key] || []);
+    state[key] = mergeById(state[key], cloudData[key] || [], deletedState[key]);
+  });
+  normalizzaTutti();
+};
 
 const uploadToCloud = async () => {
   if (!navigator.onLine) {
@@ -636,10 +464,12 @@ const uploadToCloud = async () => {
     return;
   }
   if (lastCloudUpdatedAt > getLocalUpdatedAt()) {
-    setSyncStatus("Cloud piu recente");
+    setSyncStatus("Cloud più recente");
     await downloadFromCloud();
     return;
   }
+
+  normalizzaTutti();
   setSyncStatus("Caricamento in corso...");
   const payload = {
     investimenti: state.investimenti,
@@ -650,62 +480,20 @@ const uploadToCloud = async () => {
     updatedAt: Date.now(),
   };
 
-  const response = await fetch(`/api/sync?key=${encodeURIComponent(getSyncKey())}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      cache: "no-store",
-    }
-  );
+  const response = await fetch(`/api/sync?key=${encodeURIComponent(getSyncKey())}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
 
   if (response.status === 409) {
     const conflict = await response.json();
-    const cloudInvestimenti = conflict.data?.investimenti || [];
-    const cloudTrades = conflict.data?.trades || [];
-    const cloudPromemoria = conflict.data?.promemoria || [];
-    const cloudValoriMensili = conflict.data?.valoriMensili || [];
-    const cloudDeleted = conflict.data?.deleted || {
-      investimenti: [],
-      trades: [],
-      promemoria: [],
-      valoriMensili: [],
-    };
+    if (conflict.data) unisciDatiCloud(conflict.data);
     lastCloudUpdatedAt = conflict.updatedAt || lastCloudUpdatedAt;
-    deletedState.investimenti = mergeTombstones(
-      deletedState.investimenti,
-      cloudDeleted.investimenti
-    );
-    deletedState.trades = mergeTombstones(
-      deletedState.trades,
-      cloudDeleted.trades
-    );
-    deletedState.promemoria = mergeTombstones(
-      deletedState.promemoria,
-      cloudDeleted.promemoria
-    );
-    deletedState.valoriMensili = mergeTombstones(
-      deletedState.valoriMensili,
-      cloudDeleted.valoriMensili
-    );
-    state.investimenti = mergeById(
-      state.investimenti,
-      cloudInvestimenti,
-      deletedState.investimenti
-    );
-    state.trades = mergeById(state.trades, cloudTrades, deletedState.trades);
-    state.promemoria = mergeById(
-      state.promemoria,
-      cloudPromemoria,
-      deletedState.promemoria
-    );
-    state.valoriMensili = mergeById(
-      state.valoriMensili,
-      cloudValoriMensili,
-      deletedState.valoriMensili
-    );
     aggiornaUI();
-    setSyncStatus("Cloud piu recente");
+    setSyncStatus("Dati uniti dal cloud");
+    scheduleUpload();
     return;
   }
   if (!response.ok) {
@@ -721,79 +509,39 @@ const downloadFromCloud = async () => {
     setSyncStatus("Senza rete");
     return;
   }
-  if (getLocalUpdatedAt() > lastCloudUpdatedAt) {
+  if (getLocalUpdatedAt() > lastCloudUpdatedAt && hasLocalData()) {
     setSyncStatus("Upload in coda");
+    scheduleUpload();
     return;
   }
+
   setSyncStatus("Download in corso...");
-  const response = await fetch(`/api/sync?key=${encodeURIComponent(getSyncKey())}`,
-    { cache: "no-store" }
-  );
+  const response = await fetch(`/api/sync?key=${encodeURIComponent(getSyncKey())}`, {
+    cache: "no-store",
+  });
   if (!response.ok) {
     setSyncStatus("Errore download");
     return;
   }
+
   const data = await response.json();
-  if (!data || !data.data) {
-    setSyncStatus("Nessun dato nel cloud");
+  if (!data?.data) {
+    setSyncStatus(hasLocalData() ? "Upload in coda" : "Nessun dato nel cloud");
+    if (hasLocalData()) scheduleUpload();
     return;
   }
   if (isCloudEmpty(data.data)) {
-    state.investimenti = [];
-    state.trades = [];
-    state.promemoria = [];
-    state.valoriMensili = [];
-    deletedState.investimenti = [];
-    deletedState.trades = [];
-    deletedState.promemoria = [];
-    deletedState.valoriMensili = [];
-    aggiornaUI();
-    setSyncStatus("Cloud vuoto, dati locali puliti");
+    if (hasLocalData()) {
+      setSyncStatus("Cloud vuoto: conservo i dati locali");
+      scheduleUpload();
+    } else {
+      setSyncStatus("Nessun lavoro salvato");
+    }
     return;
   }
+
   lastCloudUpdatedAt = data.updatedAt || lastCloudUpdatedAt;
-  const cloudInvestimenti = data.data.investimenti || [];
-  const cloudTrades = data.data.trades || [];
-  const cloudPromemoria = data.data.promemoria || [];
-  const cloudValoriMensili = data.data.valoriMensili || [];
-  const cloudDeleted = data.data.deleted || {
-    investimenti: [],
-    trades: [],
-    promemoria: [],
-    valoriMensili: [],
-  };
-  deletedState.investimenti = mergeTombstones(
-    deletedState.investimenti,
-    cloudDeleted.investimenti
-  );
-  deletedState.trades = mergeTombstones(
-    deletedState.trades,
-    cloudDeleted.trades
-  );
-  deletedState.promemoria = mergeTombstones(
-    deletedState.promemoria,
-    cloudDeleted.promemoria
-  );
-  deletedState.valoriMensili = mergeTombstones(
-    deletedState.valoriMensili,
-    cloudDeleted.valoriMensili
-  );
-  state.investimenti = mergeById(
-    state.investimenti,
-    cloudInvestimenti,
-    deletedState.investimenti
-  );
-  state.trades = mergeById(state.trades, cloudTrades, deletedState.trades);
-  state.promemoria = mergeById(
-    state.promemoria,
-    cloudPromemoria,
-    deletedState.promemoria
-  );
-  state.valoriMensili = mergeById(
-    state.valoriMensili,
-    cloudValoriMensili,
-    deletedState.valoriMensili
-  );
+  unisciDatiCloud(data.data);
   aggiornaUI();
   setSyncStatus("Sincronizzato");
   scheduleUpload();
@@ -809,29 +557,27 @@ const scheduleUpload = (() => {
   };
 })();
 
-window.addEventListener("online", () => setSyncStatus("Connesso"));
-window.addEventListener("offline", () => setSyncStatus("Senza rete"));
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
 
-getSyncKey();
-setPromemoriaEditMode(null);
-
-elementi.filterNonPagati?.addEventListener("change", renderPromemoria);
-
-initTabs();
-aggiornaUI();
-setSyncStatus(navigator.onLine ? "Connesso" : "Senza rete");
-
-downloadFromCloud().catch(() => setSyncStatus("Errore download"));
-setInterval(() => {
-  uploadToCloud().catch(() => setSyncStatus("Errore upload"));
-}, 60000);
-
-setInterval(() => {
+window.addEventListener("online", () => {
+  setSyncStatus("Connesso");
   downloadFromCloud().catch(() => setSyncStatus("Errore download"));
-}, 10000);
-
+});
+window.addEventListener("offline", () => setSyncStatus("Senza rete"));
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
     downloadFromCloud().catch(() => setSyncStatus("Errore download"));
   }
 });
+
+setPromemoriaEditMode(null);
+aggiornaUI();
+setSyncStatus(navigator.onLine ? "Connesso" : "Senza rete");
+downloadFromCloud().catch(() => setSyncStatus("Errore download"));
+setInterval(() => {
+  downloadFromCloud().catch(() => setSyncStatus("Errore download"));
+}, 30000);

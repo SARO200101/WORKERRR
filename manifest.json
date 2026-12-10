@@ -1,11 +1,11 @@
 {
-  "name": "Officina & Investimenti",
+  "name": "Officina - Promemoria lavori",
   "short_name": "Officina",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#f8fafc",
   "theme_color": "#0f172a",
-  "description": "Gestione di investimenti, incassi e promemoria lavori.",
+  "description": "Gestione lavori, stati, ricambi, preventivi e promemoria.",
   "lang": "it-IT",
   "icons": [
     {

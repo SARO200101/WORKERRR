@@ -10,184 +10,76 @@
     <link rel="apple-touch-icon" href="icons/icon-192.svg" />
     <link rel="manifest" href="manifest.json" />
     <link rel="stylesheet" href="styles.css" />
-    <title>Officina - Gestione investimenti e lavori</title>
+    <title>Officina - Promemoria lavori</title>
   </head>
   <body>
     <div class="app">
       <header class="app-header">
         <div>
-          <p class="app-subtitle">Gestione lavori e finanze</p>
-          <h1 class="app-title">Officina &amp; Investimenti</h1>
+          <p class="app-subtitle">Gestione lavori e cose da fare</p>
+          <h1 class="app-title">Officina</h1>
         </div>
         <div class="app-badge">Sync cloud</div>
       </header>
 
       <nav class="tabs" role="tablist">
-        <button class="tab is-active" data-tab="investimenti" role="tab" aria-selected="true">Investimenti</button>
-        <button class="tab" data-tab="trades" role="tab" aria-selected="false">Acquisti/Vendite</button>
-        <button class="tab" data-tab="promemoria" role="tab" aria-selected="false">Promemoria</button>
+        <button class="tab is-active" data-tab="promemoria" role="tab" aria-selected="true">Promemoria</button>
       </nav>
 
       <section class="sync-bar" aria-label="Sincronizzazione cloud">
         <div class="sync-fields">
-          <span class="sync-note">Cloud opzionale: richiede Pages + D1.</span>
+          <span class="sync-note">I lavori vengono sincronizzati sul cloud.</span>
         </div>
         <div class="sync-status" id="sync-status">Sync pronta</div>
       </section>
 
       <main>
-        <section class="panel is-active" id="investimenti" role="tabpanel">
+        <section class="panel is-active" id="promemoria" role="tabpanel">
           <div class="cards">
             <div class="card is-highlight">
-              <p>Totale investito azioni</p>
-              <h2 id="totale-investito">€ 0,00</h2>
-            </div>
-          </div>
-
-          <div class="form-section">
-            <h3>Nuovo investimento azioni</h3>
-            <form id="form-investimento" autocomplete="off">
-              <div class="grid">
-                <label>
-                  Data
-                  <input type="date" name="data" required />
-                </label>
-                <label>
-                  Titolo
-                  <input type="text" name="titolo" placeholder="Amazon" required />
-                </label>
-                <label>
-                  Importo investito (€)
-                  <input type="number" name="importo" step="0.01" min="0" required />
-                </label>
-                <label class="full">
-                  Note
-                  <input type="text" name="note" placeholder="Esempio: acquisto azioni" />
-                </label>
-              </div>
-              <button class="primary" type="submit">Aggiungi investimento</button>
-            </form>
-          </div>
-
-          <div class="list-section">
-            <div class="section-header">
-              <h3>Investimenti azioni</h3>
-            </div>
-            <div id="lista-investimenti" class="list"></div>
-          </div>
-
-          <div class="form-section">
-            <h3>Valore azioni mensile</h3>
-            <form id="form-mensile" autocomplete="off">
-              <div class="grid">
-                <label>
-                  Mese
-                  <input type="month" name="mese" required />
-                </label>
-                <label>
-                  Valore azioni al 01 (€)
-                  <input type="number" name="valore" step="0.01" min="0" required />
-                </label>
-                <label class="full">
-                  Note
-                  <input type="text" name="note" placeholder="Esempio: valore portafoglio" />
-                </label>
-              </div>
-              <button class="primary" type="submit">Aggiungi valore</button>
-            </form>
-          </div>
-
-          <div class="list-section">
-            <div class="section-header">
-              <h3>Storico valori mensili</h3>
-            </div>
-            <div id="lista-mensile" class="list"></div>
-          </div>
-        </section>
-
-        <section class="panel" id="trades" role="tabpanel">
-          <div class="cards">
-            <div class="card">
-              <p>Totale acquisti</p>
-              <h2 id="totale-acquisti">€ 0,00</h2>
+              <p>Lavori da seguire</p>
+              <h2 id="totale-da-seguire">0</h2>
             </div>
             <div class="card">
-              <p>Totale vendite</p>
-              <h2 id="totale-vendite">€ 0,00</h2>
-            </div>
-            <div class="card is-highlight">
-              <p>Profitto / Perdita</p>
-              <h2 id="totale-profitto">€ 0,00</h2>
-            </div>
-          </div>
-
-          <div class="form-section">
-            <h3>Nuovo acquisto / vendita</h3>
-            <form id="form-trade" autocomplete="off">
-              <div class="grid">
-                <label>
-                  Data
-                  <input type="date" name="data" required />
-                </label>
-                <label>
-                  Tipo
-                  <select name="tipo" required>
-                    <option value="acquisto">Acquisto</option>
-                    <option value="vendita">Vendita</option>
-                  </select>
-                </label>
-                <label>
-                  Titolo
-                  <input type="text" name="titolo" placeholder="Amazon" required />
-                </label>
-                <label>
-                  Importo (€)
-                  <input type="number" name="importo" step="0.01" min="0" required />
-                </label>
-                <label class="full">
-                  Note
-                  <input type="text" name="note" placeholder="Esempio: + o - con relativa nota" />
-                </label>
-              </div>
-              <button class="primary" type="submit">Aggiungi movimento</button>
-            </form>
-          </div>
-
-          <div class="list-section">
-            <div class="section-header">
-              <h3>Acquisti e vendite</h3>
-            </div>
-            <div id="lista-trades" class="list"></div>
-          </div>
-        </section>
-
-        <section class="panel" id="promemoria" role="tabpanel">
-          <div class="cards">
-            <div class="card">
-              <p>Totale costi pezzi</p>
-              <h2 id="totale-costi-pezzi">€ 0,00</h2>
+              <p>Preventivi da fare</p>
+              <h2 id="totale-preventivi">0</h2>
             </div>
             <div class="card">
-              <p>Totale ricavi cliente</p>
-              <h2 id="totale-ricavi-cliente">€ 0,00</h2>
+              <p>In attesa ricambi</p>
+              <h2 id="totale-attesa-ricambi">0</h2>
+            </div>
+            <div class="card">
+              <p>Pronti da consegnare</p>
+              <h2 id="totale-pronti">0</h2>
             </div>
             <div class="card">
               <p>Da incassare</p>
               <h2 id="totale-da-incassare">€ 0,00</h2>
             </div>
-            <div class="card is-highlight">
-              <p>Margine</p>
+            <div class="card">
+              <p>Margine lavori</p>
               <h2 id="totale-margine">€ 0,00</h2>
             </div>
           </div>
 
+          <div class="list-section">
+            <div class="section-header">
+              <h3>Da fare ora</h3>
+            </div>
+            <div id="lista-da-fare" class="list"></div>
+          </div>
+
           <div class="form-section">
-            <h3>Nuovo promemoria lavoro</h3>
+            <h3 id="form-title">Nuovo lavoro</h3>
             <form id="form-promemoria" autocomplete="off">
               <div class="grid">
                 <label>
-                  Data
+                  Data ingresso
                   <input type="date" name="data" required />
+                </label>
+                <label>
+                  Scadenza / promemoria
+                  <input type="date" name="scadenza" />
                 </label>
                 <label>
                   Dispositivo
@@ -206,18 +98,17 @@
                   <input type="text" name="cognome" placeholder="Rossi" required />
                 </label>
                 <label>
-                  Costo pezzi (€)
-                  <input type="number" name="costoPezzi" step="0.01" min="0" required />
-                </label>
-                <label>
-                  Prezzo cliente (€)
-                  <input type="number" name="prezzoCliente" step="0.01" min="0" required />
-                </label>
-                <label>
-                  Stato cliente
-                  <select name="statoCliente" required>
-                    <option value="in-lavorazione">In lavorazione</option>
-                    <option value="attesa-cliente">In attesa cliente</option>
+                  Stato lavoro
+                  <select name="statoLavoro" required>
+                    <option value="da-analizzare">Da analizzare</option>
+                    <option value="preventivo-da-fare">Preventivo da fare</option>
+                    <option value="in-attesa-cliente">In attesa cliente</option>
+                    <option value="ricambi-da-ordinare">Ricambi da ordinare</option>
+                    <option value="in-attesa-ricambi">In attesa ricambi</option>
+                    <option value="ricambi-arrivati">Ricambi arrivati</option>
+                    <option value="in-lavorazione" selected>In lavorazione</option>
+                    <option value="pronto-da-consegnare">Pronto da consegnare</option>
+                    <option value="consegnato">Consegnato</option>
                   </select>
                 </label>
                 <label>
@@ -227,30 +118,25 @@
                     <option value="si">Si</option>
                   </select>
                 </label>
-                <div class="full">
-                  <span class="field-label">Avanzamento</span>
-                  <div class="checkbox-group">
-                    <label class="checkbox-item">
-                      <input type="checkbox" name="analisiFatta" />
-                      Analisi fatta
-                    </label>
-                    <label class="checkbox-item">
-                      <input type="checkbox" name="prodottiOrdinati" />
-                      Prodotti ordinati
-                    </label>
-                    <label class="checkbox-item">
-                      <input type="checkbox" name="prodottiArrivati" />
-                      Prodotti arrivati
-                    </label>
-                  </div>
-                </div>
+                <label>
+                  Costo pezzi (€)
+                  <input type="number" name="costoPezzi" step="0.01" min="0" required />
+                </label>
+                <label>
+                  Prezzo cliente (€)
+                  <input type="number" name="prezzoCliente" step="0.01" min="0" required />
+                </label>
+                <label class="full">
+                  Prossima azione
+                  <input type="text" name="prossimaAzione" placeholder="Esempio: chiamare cliente, ordinare display, fare preventivo" />
+                </label>
                 <label class="full">
                   Note
                   <input type="text" name="note" placeholder="Ricorda pezzi, tempi, cliente" />
                 </label>
               </div>
               <div class="form-actions">
-                <button class="primary" type="submit" id="promemoria-submit">Aggiungi promemoria</button>
+                <button class="primary" type="submit" id="promemoria-submit">Aggiungi lavoro</button>
                 <button class="ghost" type="button" id="promemoria-cancel">Annulla modifica</button>
               </div>
             </form>
@@ -258,8 +144,23 @@
 
           <div class="list-section">
             <div class="section-header">
-              <h3>Promemoria attivi</h3>
+              <h3>Tutti i lavori</h3>
               <div class="section-actions">
+                <label class="filter-select">
+                  Stato
+                  <select id="filter-stato">
+                    <option value="">Tutti</option>
+                    <option value="da-analizzare">Da analizzare</option>
+                    <option value="preventivo-da-fare">Preventivo da fare</option>
+                    <option value="in-attesa-cliente">In attesa cliente</option>
+                    <option value="ricambi-da-ordinare">Ricambi da ordinare</option>
+                    <option value="in-attesa-ricambi">In attesa ricambi</option>
+                    <option value="ricambi-arrivati">Ricambi arrivati</option>
+                    <option value="in-lavorazione">In lavorazione</option>
+                    <option value="pronto-da-consegnare">Pronto da consegnare</option>
+                    <option value="consegnato">Consegnato</option>
+                  </select>
+                </label>
                 <label class="filter-toggle">
                   <input type="checkbox" id="filter-non-pagati" />
                   Solo da pagare
@@ -272,6 +173,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=25"></script>
+    <script src="app.js?v=26"></script>
   </body>
 </html>

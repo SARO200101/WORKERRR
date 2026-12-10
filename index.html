@@ -24,6 +24,7 @@
 
       <nav class="tabs" role="tablist">
         <button class="tab is-active" data-tab="promemoria" role="tab" aria-selected="true">Promemoria</button>
+        <button class="tab" data-tab="guadagni" role="tab" aria-selected="false">Guadagni</button>
       </nav>
 
       <section class="sync-bar" aria-label="Sincronizzazione cloud">
@@ -73,10 +74,42 @@
           <div class="list-section">
             <div class="section-header">
               <h3>Da fare ora</h3>
+              <button class="primary" type="button" id="nuovo-lavoro-btn">+ Nuovo lavoro</button>
             </div>
             <div id="lista-da-fare" class="list"></div>
           </div>
 
+          <div class="list-section">
+            <div class="section-header">
+              <h3>Tutti i lavori</h3>
+              <label class="search-box">
+                <span>Cerca</span>
+                <input type="search" id="filter-ricerca" placeholder="Cliente, dispositivo o intervento" />
+              </label>
+              <div class="section-actions">
+                <label class="filter-select">
+                  Stato
+                  <select id="filter-stato">
+                    <option value="">Tutti</option>
+                    <option value="da-analizzare">Da analizzare</option>
+                    <option value="preventivo-da-fare">Preventivo da fare</option>
+                    <option value="in-attesa-cliente">In attesa cliente</option>
+                    <option value="ricambi-da-ordinare">Ricambi da ordinare</option>
+                    <option value="in-attesa-ricambi">In attesa ricambi</option>
+                    <option value="ricambi-arrivati">Ricambi arrivati</option>
+                    <option value="in-lavorazione">In lavorazione</option>
+                    <option value="pronto-da-consegnare">Pronto da consegnare</option>
+                    <option value="consegnato">Consegnato</option>
+                  </select>
+                </label>
+                <label class="filter-toggle">
+                  <input type="checkbox" id="filter-non-pagati" />
+                  Solo da pagare
+                </label>
+              </div>
+            </div>
+            <div id="lista-promemoria" class="list"></div>
+          </div>
           <div class="form-section">
             <h3 id="form-title">Nuovo lavoro</h3>
             <form id="form-promemoria" autocomplete="off">
@@ -149,42 +182,32 @@
               </div>
             </form>
           </div>
+        </section>
 
+        <section class="panel" id="guadagni" role="tabpanel">
+          <div class="cards cards-guadagni">
+            <div class="card is-highlight">
+              <p>Utile mese corrente</p>
+              <h2 id="utile-mese-corrente">€ 0,00</h2>
+            </div>
+            <div class="card">
+              <p>Utile totale</p>
+              <h2 id="utile-totale">€ 0,00</h2>
+            </div>
+          </div>
           <div class="list-section">
             <div class="section-header">
-              <h3>Tutti i lavori</h3>
-              <label class="search-box">
-                <span>Cerca</span>
-                <input type="search" id="filter-ricerca" placeholder="Cliente, dispositivo o intervento" />
-              </label>
-              <div class="section-actions">
-                <label class="filter-select">
-                  Stato
-                  <select id="filter-stato">
-                    <option value="">Tutti</option>
-                    <option value="da-analizzare">Da analizzare</option>
-                    <option value="preventivo-da-fare">Preventivo da fare</option>
-                    <option value="in-attesa-cliente">In attesa cliente</option>
-                    <option value="ricambi-da-ordinare">Ricambi da ordinare</option>
-                    <option value="in-attesa-ricambi">In attesa ricambi</option>
-                    <option value="ricambi-arrivati">Ricambi arrivati</option>
-                    <option value="in-lavorazione">In lavorazione</option>
-                    <option value="pronto-da-consegnare">Pronto da consegnare</option>
-                    <option value="consegnato">Consegnato</option>
-                  </select>
-                </label>
-                <label class="filter-toggle">
-                  <input type="checkbox" id="filter-non-pagati" />
-                  Solo da pagare
-                </label>
+              <div>
+                <h3>Utile per mese</h3>
+                <p class="item-meta">Solo lavori consegnati e pagati: prezzo cliente meno costo ricambi.</p>
               </div>
             </div>
-            <div id="lista-promemoria" class="list"></div>
+            <div id="lista-guadagni" class="list"></div>
           </div>
         </section>
       </main>
     </div>
 
-    <script src="app.js?v=27"></script>
+    <script src="app.js?v=31"></script>
   </body>
 </html>

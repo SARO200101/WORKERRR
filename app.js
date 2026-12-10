@@ -63,6 +63,9 @@ const elementi = {
   totaleRicaviCliente: document.getElementById("totale-ricavi-cliente"),
   totaleDaIncassare: document.getElementById("totale-da-incassare"),
   totaleMargine: document.getElementById("totale-margine"),
+  utileMeseCorrente: document.getElementById("utile-mese-corrente"),
+  utileTotale: document.getElementById("utile-totale"),
+  listaGuadagni: document.getElementById("lista-guadagni"),
   filterNonPagati: document.getElementById("filter-non-pagati"),
   filterStato: document.getElementById("filter-stato"),
   filterRicerca: document.getElementById("filter-ricerca"),
@@ -255,6 +258,9 @@ const creaSchedaLavoro = (p, compatta = false) => {
 
   item.querySelector("[data-state]").addEventListener("change", (event) => {
     p.statoLavoro = event.target.value;
+    if (p.statoLavoro === "consegnato" && !p.dataConsegna) {
+      p.dataConsegna = new Date().toISOString().slice(0, 10);
+    }
     p.statoVerificato = true;
     p.prossimaAzione = "";
     sincronizzaCampiLegacy(p);
@@ -265,6 +271,9 @@ const creaSchedaLavoro = (p, compatta = false) => {
 
   item.querySelector("[data-next]")?.addEventListener("click", () => {
     p.statoLavoro = prossimoStato;
+    if (p.statoLavoro === "consegnato" && !p.dataConsegna) {
+      p.dataConsegna = new Date().toISOString().slice(0, 10);
+    }
     p.statoVerificato = true;
     p.prossimaAzione = "";
     sincronizzaCampiLegacy(p);
@@ -275,6 +284,7 @@ const creaSchedaLavoro = (p, compatta = false) => {
 
   item.querySelector("[data-pay]").addEventListener("click", () => {
     p.pagato = !p.pagato;
+    p.dataPagamento = p.pagato ? new Date().toISOString().slice(0, 10) : "";
     p.updatedAt = Date.now();
     aggiornaUI();
     scheduleUpload();
@@ -365,10 +375,67 @@ const renderPromemoria = () => {
   });
 };
 
+
+const renderGuadagni = () => {
+  if (!elementi.listaGuadagni) return;
+  const mesi = new Map();
+  state.promemoria
+    .filter((p) => p.statoLavoro === "consegnato" && p.pagato)
+    .forEach((p) => {
+      const data = p.dataPagamento || p.dataConsegna || p.data || "";
+      const mese = String(data).slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(mese)) return;
+      const voce = mesi.get(mese) || { mese, utile: 0, lavori: 0 };
+      voce.utile += (p.prezzoCliente || 0) - (p.costoPezzi || 0);
+      voce.lavori += 1;
+      mesi.set(mese, voce);
+    });
+
+  const voci = Array.from(mesi.values()).sort((a, b) => b.mese.localeCompare(a.mese));
+  const meseCorrente = new Date().toISOString().slice(0, 7);
+  elementi.utileMeseCorrente.textContent = formatCurrency(
+    mesi.get(meseCorrente)?.utile || 0
+  );
+  elementi.utileTotale.textContent = formatCurrency(
+    voci.reduce((acc, voce) => acc + voce.utile, 0)
+  );
+
+  if (voci.length === 0) {
+    elementi.listaGuadagni.innerHTML =
+      '<p class="item-meta">Nessun utile ancora: comparirà quando un lavoro sarà consegnato e pagato.</p>';
+    return;
+  }
+
+  const massimo = Math.max(...voci.map((voce) => Math.abs(voce.utile)), 1);
+  elementi.listaGuadagni.innerHTML = voci
+    .map((voce) => {
+      const [anno, mese] = voce.mese.split("-");
+      const etichetta = new Intl.DateTimeFormat("it-IT", {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(new Date(Date.UTC(Number(anno), Number(mese) - 1, 1)));
+      const larghezza = Math.max(4, Math.round((Math.abs(voce.utile) / massimo) * 100));
+      return `
+        <div class="profit-row">
+          <div class="item-header">
+            <div>
+              <div class="item-title">${escapeHtml(etichetta)}</div>
+              <div class="item-meta">${voce.lavori} ${voce.lavori === 1 ? "lavoro" : "lavori"}</div>
+            </div>
+            <strong class="${voce.utile < 0 ? "profit-negative" : "profit-positive"}">${formatCurrency(voce.utile)}</strong>
+          </div>
+          <div class="profit-bar"><span style="width:${larghezza}%"></span></div>
+        </div>`;
+    })
+    .join("");
+};
+
 const aggiornaUI = () => {
   calcolaTotali();
   renderDaFare();
   renderPromemoria();
+  renderGuadagni();
 };
 
 const setPromemoriaEditMode = (item) => {
@@ -437,6 +504,10 @@ elementi.formPromemoria.addEventListener("submit", (event) => {
 });
 
 elementi.promemoriaCancel.addEventListener("click", () => setPromemoriaEditMode(null));
+document.getElementById("nuovo-lavoro-btn")?.addEventListener("click", () => {
+  setPromemoriaEditMode(null);
+  elementi.formPromemoria.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 elementi.filterNonPagati?.addEventListener("change", renderPromemoria);
 elementi.filterStato?.addEventListener("change", renderPromemoria);
 elementi.filterRicerca?.addEventListener("input", renderPromemoria);
@@ -620,9 +691,10 @@ const downloadFromCloud = async () => {
   lastCloudUpdatedAt = data.updatedAt || lastCloudUpdatedAt;
   const prima = JSON.stringify(state);
   unisciDatiCloud(data.data);
-  aggiornaUI();
+  const cambiato = JSON.stringify(state) !== prima;
+  if (cambiato) aggiornaUI();
   setSyncStatus("Sincronizzato");
-  if (JSON.stringify(state) !== prima) scheduleUpload();
+  if (cambiato) scheduleUpload();
 };
 
 const scheduleUpload = (() => {

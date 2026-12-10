@@ -688,3 +688,63 @@ button.ghost {
     flex: 1;
   }
 }
+
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cards-guadagni { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.profit-row {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: rgba(15, 23, 42, 0.72);
+}
+.profit-row .item-title { text-transform: capitalize; }
+.profit-positive { color: #4ade80; font-size: 20px; }
+.profit-negative { color: #f87171; font-size: 20px; }
+.profit-bar {
+  height: 8px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+}
+.profit-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #22c55e, #4ade80);
+}
+
+/* Dashboard pulita e veloce */
+:root {
+  --bg: #0a0e13;
+  --panel: #121922;
+  --panel-strong: #151e29;
+  --accent: #34d399;
+  --accent-soft: rgba(52, 211, 153, 0.12);
+  --border: rgba(148, 163, 184, 0.14);
+}
+body { background: var(--bg); }
+.app { padding-top: 18px; }
+.app-header {
+  background: rgba(10, 14, 19, 0.92);
+  box-shadow: none;
+  border-radius: 20px;
+}
+.app-badge { color: #6ee7b7; background: var(--accent-soft); border-color: rgba(52,211,153,.25); }
+.tab { background: #121922; color: #94a3b8; border: 1px solid var(--border); }
+.tab.is-active { background: #34d399; color: #052e22; border-color: #34d399; }
+.sync-bar { padding: 10px 14px; background: transparent; border: 0; }
+.cards { gap: 10px; }
+.card {
+  padding: 14px;
+  border-radius: 16px;
+  background: #121922;
+  box-shadow: none;
+}
+.card.is-highlight { border-color: rgba(52,211,153,.45); }
+.form-section, .list-section { background: #0f151e; border-radius: 20px; box-shadow: none; }
+.item { background: #151e29; box-shadow: none; border-radius: 16px; }
+.next-action { background: rgba(148,163,184,.08); border-color: transparent; }
+button.primary { background: #34d399; color: #052e22; }
+input, select { background: #0a0e13; }
+input:focus, select:focus { outline-color: rgba(52,211,153,.6); }

@@ -1,5 +1,5 @@
 const SESSION_COOKIE = "officina_session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 180;
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 3650;
 
 const encoder = new TextEncoder();
 
@@ -62,7 +62,7 @@ export const verifyPassword = async (password, encoded) => {
 export const createSession = async (env) => {
   await ensureAuthTables(env);
   const token = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
-  const expiresAt = Date.now() + SESSION_MAX_AGE * 1000;
+  const expiresAt = Date.UTC(2100, 0, 1);
   await env.DB.prepare(
     "INSERT INTO auth_sessions (token_hash, expires_at) VALUES (?, ?)"
   )
@@ -74,7 +74,7 @@ export const createSession = async (env) => {
   return token;
 };
 
-const sessionTokenFromRequest = (request) => {
+export const sessionTokenFromRequest = (request) => {
   const cookie = request.headers.get("Cookie") || "";
   for (const part of cookie.split(";")) {
     const [name, ...rest] = part.trim().split("=");

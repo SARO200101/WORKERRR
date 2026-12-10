@@ -6,6 +6,7 @@ import {
   isAuthenticated,
   jsonResponse,
   sessionCookie,
+  sessionTokenFromRequest,
   verifyPassword,
 } from "../_auth.js";
 
@@ -13,7 +14,11 @@ export async function onRequest(context) {
   const { request, env } = context;
 
   if (request.method === "GET") {
-    return jsonResponse({ authenticated: await isAuthenticated(request, env) });
+    const authenticated = await isAuthenticated(request, env);
+    const headers = authenticated
+      ? { "Set-Cookie": sessionCookie(sessionTokenFromRequest(request)) }
+      : {};
+    return jsonResponse({ authenticated }, 200, headers);
   }
 
   if (request.method === "DELETE") {

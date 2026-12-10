@@ -16,6 +16,7 @@ const STATI_DA_FARE = new Set([
   "preventivo-da-fare",
   "ricambi-da-ordinare",
   "ricambi-arrivati",
+  "in-lavorazione",
   "pronto-da-consegnare",
 ]);
 

@@ -1,7 +1,13 @@
+import { isAuthenticated, jsonResponse } from "../_auth.js";
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
   const key = url.searchParams.get("key") || "principale";
+
+  if (!(await isAuthenticated(request, env))) {
+    return jsonResponse({ error: "Login richiesto" }, 401);
+  }
 
   if (!key) {
     return new Response(JSON.stringify({ error: "Missing key" }), {

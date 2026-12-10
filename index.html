@@ -9,11 +9,28 @@
     <meta name="apple-mobile-web-app-title" content="Officina" />
     <link rel="apple-touch-icon" href="icons/icon-192.svg" />
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="styles.css?v=32" />
+    <link rel="stylesheet" href="styles.css?v=39" />
     <title>Officina - Promemoria lavori</title>
   </head>
   <body>
-    <div class="app">
+    <section class="login-screen" id="login-screen" hidden>
+      <form class="login-card" id="login-form" autocomplete="on">
+        <p class="app-subtitle">Gestione lavori</p>
+        <h1 class="app-title">Officina</h1>
+        <p class="item-meta">Accedi per vedere i tuoi lavori. Il login resta salvato su questo dispositivo.</p>
+        <label>
+          Utente
+          <input type="text" name="username" autocomplete="username" required />
+        </label>
+        <label>
+          Password
+          <input type="password" name="password" autocomplete="current-password" required />
+        </label>
+        <p class="login-error" id="login-error" role="alert"></p>
+        <button class="primary" type="submit" id="login-submit">Accedi</button>
+      </form>
+    </section>
+    <div class="app" id="app" hidden>
       <header class="app-header">
         <div>
           <p class="app-subtitle">Gestione lavori e cose da fare</p>
@@ -216,6 +233,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=32"></script>
+    <script src="app.js?v=39"></script>
   </body>
 </html>

@@ -784,3 +784,22 @@ input:focus, select:focus { outline-color: rgba(52,211,153,.6); }
 .note-flag.is-done .note-flag-label { background: #4ade80; color: #052e16; }
 .note-flag.is-done .note-flag-text { text-decoration: line-through; opacity: 0.75; }
 .note-flag button { flex: 0 0 auto; }
+
+.login-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.login-screen[hidden], .app[hidden] { display: none; }
+.login-card {
+  width: min(100%, 420px);
+  display: grid;
+  gap: 16px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: #121922;
+}
+.login-card label { display: grid; gap: 8px; font-weight: 700; }
+.login-error { min-height: 20px; margin: 0; color: #f87171; font-weight: 700; }

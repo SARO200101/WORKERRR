@@ -75,6 +75,19 @@ const elementi = {
   promemoriaCancel: document.getElementById("promemoria-cancel"),
 };
 
+let autenticato = false;
+
+const mostraApp = () => {
+  document.getElementById("login-screen").hidden = true;
+  document.getElementById("app").hidden = false;
+};
+
+const mostraLogin = () => {
+  autenticato = false;
+  document.getElementById("app").hidden = true;
+  document.getElementById("login-screen").hidden = false;
+};
+
 const formatCurrency = (value) =>
   new Intl.NumberFormat("it-IT", {
     style: "currency",
@@ -675,6 +688,7 @@ const unisciDatiCloud = (cloudData) => {
 };
 
 const uploadToCloud = async () => {
+  if (!autenticato) return;
   if (!navigator.onLine) {
     setSyncStatus("Senza rete");
     return;
@@ -697,6 +711,10 @@ const uploadToCloud = async () => {
     cache: "no-store",
   });
 
+  if (response.status === 401) {
+    mostraLogin();
+    return;
+  }
   if (response.status === 409) {
     const conflict = await response.json();
     if (conflict.data) unisciDatiCloud(conflict.data);
@@ -715,6 +733,7 @@ const uploadToCloud = async () => {
 };
 
 const downloadFromCloud = async () => {
+  if (!autenticato) return;
   if (staInteragendo()) return;
   if (!navigator.onLine) {
     setSyncStatus("Senza rete");
@@ -730,6 +749,10 @@ const downloadFromCloud = async () => {
   const response = await fetch(`/api/sync?key=${encodeURIComponent(getSyncKey())}`, {
     cache: "no-store",
   });
+  if (response.status === 401) {
+    mostraLogin();
+    return;
+  }
   if (!response.ok) {
     setSyncStatus("Errore download");
     return;
@@ -789,7 +812,51 @@ document.addEventListener("visibilitychange", () => {
 setPromemoriaEditMode(null);
 aggiornaUI();
 setSyncStatus(navigator.onLine ? "Connesso" : "Senza rete");
-downloadFromCloud().catch(() => setSyncStatus("Errore download"));
+
+document.getElementById("login-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const formData = new FormData(event.target);
+  const errorEl = document.getElementById("login-error");
+  const submitEl = document.getElementById("login-submit");
+  errorEl.textContent = "";
+  submitEl.disabled = true;
+  try {
+    const response = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: formData.get("username"),
+        password: formData.get("password"),
+      }),
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      errorEl.textContent = data.error || "Accesso non riuscito";
+      return;
+    }
+    autenticato = true;
+    mostraApp();
+    downloadFromCloud().catch(() => setSyncStatus("Errore download"));
+  } catch {
+    errorEl.textContent = "Errore di rete. Riprova.";
+  } finally {
+    submitEl.disabled = false;
+  }
+});
+
+fetch("/api/login", { cache: "no-store" })
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.authenticated) {
+      autenticato = true;
+      mostraApp();
+      downloadFromCloud().catch(() => setSyncStatus("Errore download"));
+    } else {
+      mostraLogin();
+    }
+  })
+  .catch(() => mostraLogin());
 setInterval(() => {
   downloadFromCloud().catch(() => setSyncStatus("Errore download"));
 }, 30000);

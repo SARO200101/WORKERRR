@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-title" content="Officina" />
     <link rel="apple-touch-icon" href="icons/icon-192.svg" />
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=32" />
     <title>Officina - Promemoria lavori</title>
   </head>
   <body>
@@ -99,7 +99,6 @@
                     <option value="ricambi-arrivati">Ricambi arrivati</option>
                     <option value="in-lavorazione">In lavorazione</option>
                     <option value="pronto-da-consegnare">Pronto da consegnare</option>
-                    <option value="consegnato">Consegnato</option>
                   </select>
                 </label>
                 <label class="filter-toggle">
@@ -204,10 +203,16 @@
             </div>
             <div id="lista-guadagni" class="list"></div>
           </div>
+          <div class="list-section">
+            <div class="section-header">
+              <h3>Lavori fatti</h3>
+            </div>
+            <div id="lista-lavori-fatti" class="list"></div>
+          </div>
         </section>
       </main>
     </div>
 
-    <script src="app.js?v=31"></script>
+    <script src="app.js?v=32"></script>
   </body>
 </html>

@@ -66,6 +66,7 @@ const elementi = {
   utileMeseCorrente: document.getElementById("utile-mese-corrente"),
   utileTotale: document.getElementById("utile-totale"),
   listaGuadagni: document.getElementById("lista-guadagni"),
+  listaLavoriFatti: document.getElementById("lista-lavori-fatti"),
   filterNonPagati: document.getElementById("filter-non-pagati"),
   filterStato: document.getElementById("filter-stato"),
   filterRicerca: document.getElementById("filter-ricerca"),
@@ -310,6 +311,7 @@ const renderDaFare = () => {
   elementi.listaDaFare.innerHTML = "";
   const lavori = state.promemoria
     .filter((p) => {
+      if (p.statoLavoro === "consegnato") return false;
       const scadenza = scadenzaInfo(p);
       return STATI_DA_FARE.has(p.statoLavoro) || (scadenza && scadenza.giorni <= 1);
     })
@@ -352,6 +354,7 @@ const renderPromemoria = () => {
   const soloNonPagati = elementi.filterNonPagati?.checked;
   const ricerca = (elementi.filterRicerca?.value || "").trim().toLowerCase();
   const lavori = state.promemoria
+    .filter((p) => p.statoLavoro !== "consegnato")
     .filter((p) => !ricerca || [p.nome, p.cognome, p.dispositivo, p.intervento, p.note]
       .join(" ").toLowerCase().includes(ricerca))
     .filter((p) => !statoFiltro || p.statoLavoro === statoFiltro)
@@ -431,11 +434,31 @@ const renderGuadagni = () => {
     .join("");
 };
 
+const renderLavoriFatti = () => {
+  if (!elementi.listaLavoriFatti) return;
+  elementi.listaLavoriFatti.innerHTML = "";
+  const fatti = state.promemoria
+    .filter((p) => p.statoLavoro === "consegnato")
+    .slice()
+    .sort((a, b) =>
+      String(b.dataPagamento || b.dataConsegna || b.data || "").localeCompare(
+        String(a.dataPagamento || a.dataConsegna || a.data || "")
+      )
+    );
+  if (fatti.length === 0) {
+    elementi.listaLavoriFatti.innerHTML =
+      '<p class="item-meta">Nessun lavoro fatto ancora.</p>';
+    return;
+  }
+  fatti.forEach((p) => elementi.listaLavoriFatti.appendChild(creaSchedaLavoro(p)));
+};
+
 const aggiornaUI = () => {
   calcolaTotali();
   renderDaFare();
   renderPromemoria();
   renderGuadagni();
+  renderLavoriFatti();
 };
 
 const setPromemoriaEditMode = (item) => {

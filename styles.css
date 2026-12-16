@@ -803,3 +803,40 @@ input:focus, select:focus { outline-color: rgba(52,211,153,.6); }
 }
 .login-card label { display: grid; gap: 8px; font-weight: 700; }
 .login-error { min-height: 20px; margin: 0; color: #f87171; font-weight: 700; }
+
+/* Buy/Sell */
+.tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ricambi-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+.ricambi-header h4 { margin: 0; font-size: 16px; }
+.ricambi-form { display: grid; gap: 12px; margin-top: 12px; }
+.ricambio-row {
+  display: grid;
+  grid-template-columns: 1fr 150px auto;
+  gap: 12px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: rgba(148, 163, 184, 0.06);
+}
+.buy-sell-riepilogo {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 16px;
+  background: rgba(52, 211, 153, 0.08);
+}
+#buy-sell-cancel { display: none; }
+@media (max-width: 700px) {
+  .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ricambio-row { grid-template-columns: 1fr 120px; }
+  .ricambio-row button { grid-column: 1 / -1; }
+}

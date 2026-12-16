@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-title" content="Officina" />
     <link rel="apple-touch-icon" href="icons/icon-192.svg" />
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="styles.css?v=39" />
+    <link rel="stylesheet" href="styles.css?v=43" />
     <title>Officina - Promemoria lavori</title>
   </head>
   <body>
@@ -41,6 +41,7 @@
 
       <nav class="tabs" role="tablist">
         <button class="tab is-active" data-tab="promemoria" role="tab" aria-selected="true">Lavori</button>
+        <button class="tab" data-tab="buy-sell" role="tab" aria-selected="false">Buy/Sell</button>
         <button class="tab" data-tab="guadagni" role="tab" aria-selected="false">Guadagni</button>
         <button class="tab" data-tab="nuovo-lavoro" role="tab" aria-selected="false">Nuovo lavoro</button>
       </nav>
@@ -126,6 +127,73 @@
               </div>
             </div>
             <div id="lista-promemoria" class="list"></div>
+          </div>
+        </section>
+
+        <section class="panel" id="buy-sell" role="tabpanel">
+          <div class="cards">
+            <div class="card is-highlight">
+              <p>Da vendere</p>
+              <h2 id="buy-sell-da-vendere">0</h2>
+            </div>
+            <div class="card">
+              <p>Soldi impegnati</p>
+              <h2 id="buy-sell-impegnati">€ 0,00</h2>
+            </div>
+            <div class="card">
+              <p>Utile previsto</p>
+              <h2 id="buy-sell-utile-previsto">€ 0,00</h2>
+            </div>
+            <div class="card">
+              <p>Utile realizzato</p>
+              <h2 id="buy-sell-utile-realizzato">€ 0,00</h2>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <h3 id="buy-sell-form-title">Nuovo acquisto</h3>
+            <form id="form-buy-sell" autocomplete="off">
+              <div class="grid">
+                <label class="full">
+                  Oggetto
+                  <input type="text" name="oggetto" placeholder="Esempio: iPhone 13 128 GB" required />
+                </label>
+                <label>
+                  Prezzo di acquisto (€)
+                  <input type="number" name="prezzoAcquisto" step="0.01" min="0" required />
+                </label>
+                <label>
+                  Prezzo di rivendita (€)
+                  <input type="number" name="prezzoRivendita" step="0.01" min="0" required />
+                </label>
+                <label>
+                  Stato
+                  <select name="stato" required>
+                    <option value="da-vendere" selected>Da vendere</option>
+                    <option value="venduto">Venduto</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="ricambi-header">
+                <h4>Ricambi</h4>
+                <button class="ghost" type="button" id="aggiungi-ricambio">+ Aggiungi ricambio</button>
+              </div>
+              <div id="lista-ricambi-form" class="ricambi-form"></div>
+              <div id="buy-sell-riepilogo" class="buy-sell-riepilogo"></div>
+
+              <div class="form-actions">
+                <button class="primary" type="submit" id="buy-sell-submit">Aggiungi oggetto</button>
+                <button class="ghost" type="button" id="buy-sell-cancel">Annulla modifica</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="list-section">
+            <div class="section-header">
+              <h3>Oggetti</h3>
+            </div>
+            <div id="lista-buy-sell" class="list"></div>
           </div>
         </section>
 
@@ -233,6 +301,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=39"></script>
+    <script src="app.js?v=43"></script>
   </body>
 </html>

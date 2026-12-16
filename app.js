@@ -73,6 +73,18 @@ const elementi = {
   syncStatus: document.getElementById("sync-status"),
   promemoriaSubmit: document.getElementById("promemoria-submit"),
   promemoriaCancel: document.getElementById("promemoria-cancel"),
+  formBuySell: document.getElementById("form-buy-sell"),
+  buySellFormTitle: document.getElementById("buy-sell-form-title"),
+  buySellSubmit: document.getElementById("buy-sell-submit"),
+  buySellCancel: document.getElementById("buy-sell-cancel"),
+  aggiungiRicambio: document.getElementById("aggiungi-ricambio"),
+  listaRicambiForm: document.getElementById("lista-ricambi-form"),
+  buySellRiepilogo: document.getElementById("buy-sell-riepilogo"),
+  listaBuySell: document.getElementById("lista-buy-sell"),
+  buySellDaVendere: document.getElementById("buy-sell-da-vendere"),
+  buySellImpegnati: document.getElementById("buy-sell-impegnati"),
+  buySellUtilePrevisto: document.getElementById("buy-sell-utile-previsto"),
+  buySellUtileRealizzato: document.getElementById("buy-sell-utile-realizzato"),
 };
 
 let autenticato = false;
@@ -154,9 +166,36 @@ const normalizzaPromemoria = (p) => {
   return sincronizzaCampiLegacy(p);
 };
 
+const normalizzaTrade = (t) => {
+  t.tipo = "buy-sell";
+  t.oggetto = t.oggetto || t.nome || t.descrizione || t.prodotto || "";
+  t.prezzoAcquisto = Number(t.prezzoAcquisto ?? t.acquisto ?? t.costo ?? 0) || 0;
+  t.prezzoRivendita =
+    Number(t.prezzoRivendita ?? t.rivendita ?? t.prezzoVendita ?? t.vendita ?? 0) || 0;
+  if (!Array.isArray(t.ricambi)) {
+    t.ricambi =
+      Number(t.costoRicambi) > 0
+        ? [{ id: crypto.randomUUID(), nome: "Ricambi", costo: Number(t.costoRicambi) }]
+        : [];
+  }
+  t.ricambi = t.ricambi.map((r) => ({
+    id: r.id || crypto.randomUUID(),
+    nome: r.nome || "",
+    costo: Number(r.costo) || 0,
+  }));
+  t.stato = t.stato === "venduto" ? "venduto" : "da-vendere";
+  return t;
+};
+
 const normalizzaTutti = () => {
   state.promemoria = state.promemoria.map(normalizzaPromemoria);
+  state.trades = state.trades.map(normalizzaTrade);
 };
+
+const costoRicambiTrade = (t) =>
+  (t.ricambi || []).reduce((acc, r) => acc + (Number(r.costo) || 0), 0);
+const totaleCostiTrade = (t) => (Number(t.prezzoAcquisto) || 0) + costoRicambiTrade(t);
+const utileTrade = (t) => (Number(t.prezzoRivendita) || 0) - totaleCostiTrade(t);
 
 const prossimaAzione = (p) =>
   p.prossimaAzione?.trim() || STATI_LAVORO[p.statoLavoro]?.action || "Controllare il lavoro";
@@ -424,6 +463,147 @@ const renderPromemoria = (forza = false) => {
 };
 
 
+const creaSchedaBuySell = (t) => {
+  const item = document.createElement("div");
+  const venduto = t.stato === "venduto";
+  const utile = utileTrade(t);
+  item.className = `item is-state-${venduto ? "verde" : "arancione"}`;
+  item.innerHTML = `
+    <div class="item-header">
+      <div>
+        <div class="item-title">${escapeHtml(t.oggetto)}</div>
+        <div class="item-meta">${venduto ? "Venduto" : "Da vendere"}</div>
+      </div>
+      <div class="badge ${venduto ? "success" : "warning"}">${venduto ? "Venduto" : "Da vendere"}</div>
+    </div>
+    <div class="item-header"><div class="item-meta">Acquisto</div><strong>${formatCurrency(t.prezzoAcquisto)}</strong></div>
+    ${(t.ricambi || []).map((r) => `<div class="item-header"><div class="item-meta">Ricambio: ${escapeHtml(r.nome || "Senza nome")}</div><strong>${formatCurrency(r.costo)}</strong></div>`).join("")}
+    <div class="item-header"><div class="item-meta">Totale costi</div><strong>${formatCurrency(totaleCostiTrade(t))}</strong></div>
+    <div class="item-header"><div class="item-meta">Rivendita</div><strong>${formatCurrency(t.prezzoRivendita)}</strong></div>
+    <div class="item-header">
+      <div class="item-meta">${venduto ? "Utile realizzato" : "Utile previsto"}</div>
+      <strong class="${utile < 0 ? "profit-negative" : "profit-positive"}">${formatCurrency(utile)}</strong>
+    </div>
+    <div class="item-actions">
+      <button class="primary" type="button" data-buy-sell-toggle="${escapeHtml(t.id)}">${venduto ? "Segna da vendere" : "Segna venduto"}</button>
+      <button class="ghost" type="button" data-buy-sell-edit="${escapeHtml(t.id)}">Modifica</button>
+      <button class="ghost" type="button" data-buy-sell-remove="${escapeHtml(t.id)}">Rimuovi</button>
+    </div>
+  `;
+  item.querySelector("[data-buy-sell-toggle]").addEventListener("click", () => {
+    t.stato = venduto ? "da-vendere" : "venduto";
+    t.dataVendita = venduto ? "" : new Date().toISOString().slice(0, 10);
+    t.updatedAt = Date.now();
+    aggiornaUI(true);
+    scheduleUpload();
+  });
+  item.querySelector("[data-buy-sell-edit]").addEventListener("click", () => {
+    setBuySellEditMode(t);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  item.querySelector("[data-buy-sell-remove]").addEventListener("click", () => {
+    if (!window.confirm("Rimuovere questo oggetto?")) return;
+    state.trades = state.trades.filter((x) => x.id !== t.id);
+    deletedState.trades.push({ id: t.id, deletedAt: Date.now() });
+    aggiornaUI(true);
+    scheduleUpload();
+  });
+  return item;
+};
+
+const renderBuySell = () => {
+  if (!elementi.listaBuySell) return;
+  const daVendere = state.trades.filter((t) => t.stato !== "venduto");
+  const venduti = state.trades.filter((t) => t.stato === "venduto");
+  elementi.buySellDaVendere.textContent = daVendere.length;
+  elementi.buySellImpegnati.textContent = formatCurrency(
+    daVendere.reduce((acc, t) => acc + totaleCostiTrade(t), 0)
+  );
+  elementi.buySellUtilePrevisto.textContent = formatCurrency(
+    daVendere.reduce((acc, t) => acc + utileTrade(t), 0)
+  );
+  elementi.buySellUtileRealizzato.textContent = formatCurrency(
+    venduti.reduce((acc, t) => acc + utileTrade(t), 0)
+  );
+  elementi.listaBuySell.innerHTML = "";
+  if (state.trades.length === 0) {
+    elementi.listaBuySell.innerHTML =
+      '<p class="item-meta">Nessun oggetto ancora. Aggiungi il primo acquisto qui sopra.</p>';
+    return;
+  }
+  [...daVendere, ...venduti].forEach((t) =>
+    elementi.listaBuySell.appendChild(creaSchedaBuySell(t))
+  );
+};
+
+const leggiRicambiForm = () =>
+  Array.from(elementi.listaRicambiForm.querySelectorAll(".ricambio-row")).map((row) => ({
+    id: row.dataset.id || crypto.randomUUID(),
+    nome: row.querySelector("[name=ricambioNome]").value.trim(),
+    costo: Number(row.querySelector("[name=ricambioCosto]").value) || 0,
+  }));
+
+const aggiornaRiepilogoBuySell = () => {
+  if (!elementi.formBuySell) return;
+  const acquisto = Number(elementi.formBuySell.prezzoAcquisto.value) || 0;
+  const rivendita = Number(elementi.formBuySell.prezzoRivendita.value) || 0;
+  const ricambi = leggiRicambiForm().reduce((acc, r) => acc + r.costo, 0);
+  const totale = acquisto + ricambi;
+  const utile = rivendita - totale;
+  elementi.buySellRiepilogo.innerHTML = `
+    <div class="item-header"><span>Totale ricambi</span><strong>${formatCurrency(ricambi)}</strong></div>
+    <div class="item-header"><span>Totale costi</span><strong>${formatCurrency(totale)}</strong></div>
+    <div class="item-header"><span>Utile previsto</span><strong class="${utile < 0 ? "profit-negative" : "profit-positive"}">${formatCurrency(utile)}</strong></div>`;
+};
+
+const aggiungiRigaRicambio = (ricambio = {}) => {
+  const row = document.createElement("div");
+  row.className = "ricambio-row";
+  row.dataset.id = ricambio.id || crypto.randomUUID();
+  row.innerHTML = `
+    <label>
+      Nome ricambio
+      <input type="text" name="ricambioNome" placeholder="Esempio: display" value="${escapeHtml(ricambio.nome || "")}" />
+    </label>
+    <label>
+      Costo (€)
+      <input type="number" name="ricambioCosto" step="0.01" min="0" value="${ricambio.costo ?? ""}" />
+    </label>
+    <button class="ghost" type="button" data-remove-ricambio>Rimuovi</button>`;
+  row.querySelector("[data-remove-ricambio]").addEventListener("click", () => {
+    row.remove();
+    aggiornaRiepilogoBuySell();
+  });
+  elementi.listaRicambiForm.appendChild(row);
+  aggiornaRiepilogoBuySell();
+  return row;
+};
+
+const setBuySellEditMode = (item) => {
+  if (!elementi.formBuySell) return;
+  elementi.listaRicambiForm.innerHTML = "";
+  if (item) {
+    elementi.formBuySell.dataset.editId = item.id;
+    elementi.formBuySell.oggetto.value = item.oggetto || "";
+    elementi.formBuySell.prezzoAcquisto.value = item.prezzoAcquisto ?? 0;
+    elementi.formBuySell.prezzoRivendita.value = item.prezzoRivendita ?? 0;
+    elementi.formBuySell.stato.value = item.stato || "da-vendere";
+    (item.ricambi || []).forEach((r) => aggiungiRigaRicambio(r));
+    elementi.buySellFormTitle.textContent = "Modifica oggetto";
+    elementi.buySellSubmit.textContent = "Salva modifiche";
+    elementi.buySellCancel.style.display = "inline-flex";
+  } else {
+    delete elementi.formBuySell.dataset.editId;
+    elementi.formBuySell.reset();
+    elementi.formBuySell.stato.value = "da-vendere";
+    elementi.buySellFormTitle.textContent = "Nuovo acquisto";
+    elementi.buySellSubmit.textContent = "Aggiungi oggetto";
+    elementi.buySellCancel.style.display = "none";
+  }
+  aggiornaRiepilogoBuySell();
+};
+
+
 const renderGuadagni = () => {
   if (!elementi.listaGuadagni) return;
   const mesi = new Map();
@@ -502,6 +682,7 @@ const aggiornaUI = (forza = false) => {
   calcolaTotali();
   renderDaFare();
   renderPromemoria(forza);
+  renderBuySell();
   renderGuadagni();
   renderLavoriFatti();
 };
@@ -590,6 +771,41 @@ document.getElementById("nuovo-lavoro-btn")?.addEventListener("click", () => {
 elementi.filterNonPagati?.addEventListener("change", renderPromemoria);
 elementi.filterStato?.addEventListener("change", renderPromemoria);
 elementi.filterRicerca?.addEventListener("input", renderPromemoria);
+
+elementi.aggiungiRicambio?.addEventListener("click", () => {
+  const row = aggiungiRigaRicambio();
+  row.querySelector("[name=ricambioNome]").focus();
+});
+elementi.formBuySell?.addEventListener("input", aggiornaRiepilogoBuySell);
+elementi.buySellCancel?.addEventListener("click", () => setBuySellEditMode(null));
+elementi.formBuySell?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const formData = new FormData(event.target);
+  const editId = event.target.dataset.editId;
+  const esistente = editId ? state.trades.find((t) => t.id === editId) : null;
+  const payload = {
+    tipo: "buy-sell",
+    oggetto: String(formData.get("oggetto") || "").trim(),
+    prezzoAcquisto: Number(formData.get("prezzoAcquisto")) || 0,
+    prezzoRivendita: Number(formData.get("prezzoRivendita")) || 0,
+    stato: formData.get("stato") === "venduto" ? "venduto" : "da-vendere",
+    ricambi: leggiRicambiForm().filter((r) => r.nome || r.costo > 0),
+    updatedAt: Date.now(),
+  };
+  payload.dataVendita =
+    payload.stato === "venduto"
+      ? esistente?.dataVendita || new Date().toISOString().slice(0, 10)
+      : "";
+  if (esistente) {
+    Object.assign(esistente, payload);
+  } else {
+    state.trades.push({ id: crypto.randomUUID(), ...payload });
+  }
+  normalizzaTutti();
+  setBuySellEditMode(null);
+  aggiornaUI(true);
+  scheduleUpload();
+});
 
 const cambiaTab = (nome) => {
   elementi.tabs.forEach((t) => {
@@ -810,6 +1026,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 setPromemoriaEditMode(null);
+setBuySellEditMode(null);
 aggiornaUI();
 setSyncStatus(navigator.onLine ? "Connesso" : "Senza rete");
 
